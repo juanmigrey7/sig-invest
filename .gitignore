@@ -1,0 +1,24 @@
+# Secrets and local config
+.env
+*.local.yaml
+# Data and personal information never go to git
+data/
+inbox/*
+!inbox/.gitkeep
+*.gpkg
+*.shp
+*.pmtiles
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

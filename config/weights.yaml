@@ -1,0 +1,11 @@
+# Scoring weights (Phase 4). Documented in docs/ARCHITECTURE.md §5.
+version: 1
+spread_micro: 0.40
+spread_zoning: 0.20
+spread_catalyst: 0.15
+liquidity: 0.10
+data_quality: 0.15
+penalties:
+  high_risk_zone: -0.30
+  share_fraction: -0.20
+  missing_area: -0.10

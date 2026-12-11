@@ -1,0 +1,9 @@
+# Manizales market configuration. Source switches are filled in phase by phase.
+market: co_manizales
+country: CO
+currency: COP
+storage_crs: "EPSG:4326"
+metric_crs: "EPSG:9377"
+timezone: America/Bogota
+bbox_wgs84: [-75.65, 4.95, -75.35, 5.15]   # approximate municipal extent, refine in Phase 1
+sources: {}

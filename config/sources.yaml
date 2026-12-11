@@ -1,0 +1,2 @@
+# Global kill switches per source id. A source runs only if enabled here AND in its market config.
+enabled: {}
