@@ -4,7 +4,7 @@ Evidence: research reports in project files `/research/R1..R4` (2026-12-09). "Ve
 
 | id | Name | URL / endpoint | Route | Reliability | Effort | Terms / robots | Risk | Status | Owner decision |
 |---|---|---|---|---|---|---|---|---|---|
-| mzl_pot_urbano | POT urban (Acuerdo 0958/2017) | https://sigmzl.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer | ArcGIS REST /query | Medium | Low | No licence declared; robots UNVERIFIED | Low | Indexed only; geo-blocked from abroad; owner to test | — |
+| mzl_pot_urbano | POT urban (Acuerdo 0958/2017) | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer | ArcGIS REST /query | Medium | Low | No licence declared; robots UNVERIFIED | Low | Verified 2026-12-12 from Colombia (layers, query, GeoJSON 200); `sigmzl.` host returns 404 | — |
 | mzl_pot_rural | POT rural | …/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer | ArcGIS REST | Medium | Low | idem | Low | idem | — |
 | mzl_parcels | Municipal parcel layers (urban layer 10, rural 2022 layer 1, CODIGO_POSTAL 3–4) | …/wadmzl/rest/services/… | ArcGIS REST, owner fields excluded | Medium | Low | idem; contains personal data upstream | Medium | idem | — |
 | mzl_hub | Alcaldía ArcGIS Hub | https://geodata-manizales-sigalcmzl.opendata.arcgis.com/ | download | Medium | Low | "No License Provided" | Low | metadata verified | — |
