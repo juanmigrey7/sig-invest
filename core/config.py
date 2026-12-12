@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Annotated, Any
 
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -16,12 +17,21 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://sig:sig@localhost:5432/sig_invest"
     env: str = "dev"
     log_level: str = "INFO"
-    active_markets: list[str] = Field(default_factory=lambda: ["co_manizales"])
+    # NoDecode: read the raw env value (e.g. "co_manizales,ae_dubai") instead of requiring JSON.
+    active_markets: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["co_manizales"])
     http_contact: str = ""
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
     llm_provider: str = "rule_based"
     llm_daily_cost_cap_usd: float = Field(default=0.0, ge=0.0)
+
+    @field_validator("active_markets", mode="before")
+    @classmethod
+    def _split_markets(cls, value: Any) -> Any:
+        """Accept a comma-separated string (as written in ``.env``) or a list."""
+        if isinstance(value, str):
+            return [part.strip() for part in value.split(",") if part.strip()]
+        return value
 
 
 @lru_cache
