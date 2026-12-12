@@ -37,7 +37,9 @@ Checks:
 - `scripts/check.py` with `SIG_TEST_DATABASE_URL` set: ruff OK, **13 passed, 0 skipped**.
 - Fixed on Windows: `SIG_ACTIVE_MARKETS=co_manizales` from `.env.example` crashed `Settings()` (list fields were JSON-decoded); now comma-separated.
 - `GET /health` → `{"version":"0.1.0","markets":["co_manizales"],"database":{"ok":true,"postgis":"3.7 USE_GEOS=1 USE_PROJ=1 USE_STATS=1"}}`.
-- Idle RAM (working set): API (uvicorn) ≈ 95 MB; PostgreSQL 8 processes ≈ 125 MB (before the restart that raises shared_buffers).
+- Idle RAM (working set): API (uvicorn) ≈ 95 MB; PostgreSQL 8 processes ≈ 125 MB (before restart).
+- After the owner rebooted (2026-12-12): all low-RAM settings live (shared_buffers 960MB, max_connections 20,
+  max_worker_processes 4, wal_buffers 8MB); PostgreSQL idle ≈ 137 MB working set (7 processes).
 
 Network findings (probe from Colombia, 2026-12-12, responses kept under `data/probe/`, gitignored):
 - **Avast Web Shield intercepts TLS** (issuer "Avast Web/Mail Shield Root"). Tools using their own CA bundle (uv, httpx/certifi) fail with `CERTIFICATE_VERIFY_FAILED`;
@@ -50,7 +52,6 @@ Network findings (probe from Colombia, 2026-12-12, responses kept under `data/pr
 - `https://www.lapatria.com/robots.txt` → 200, 2.1 KB.
 
 Pending
-- Restart the PostgreSQL service (or reboot) so shared_buffers 960MB / max_connections 20 take effect; re-measure RAM.
 - Switch POT sources to host `sig.manizales.gov.co` (docs/SOURCES.md updated; ARCHITECTURE F1 still says sigmzl).
 - GitHub private repo `juanmigrey7/sig-invest`: owner to create it (cannot be created from the assistant's environment) and connect it.
 - Validation case: father's lot in Alto del Perro (Speletia); needs matrícula or cadastral code.
