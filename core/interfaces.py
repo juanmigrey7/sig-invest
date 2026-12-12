@@ -18,6 +18,8 @@ class ProviderKind(StrEnum):
 
     ZONING = "zoning"
     IDENTIFIER_RESOLVER = "identifier_resolver"
+    PARCEL_SOURCE = "parcel_source"
+    MARKET_INFO = "market_info"
     GEOCODER = "geocoder"
     AUCTION_SOURCE = "auction_source"
     LISTING_SOURCE = "listing_source"
@@ -66,7 +68,14 @@ class ZoningProvider(Connector, Protocol):
 
     def fetch(
         self, layer: str, bbox: tuple[float, float, float, float] | None = None
-    ) -> Iterable[dict[str, Any]]: ...
+    ) -> Iterable[Any]: ...
+
+
+@runtime_checkable
+class ParcelSource(Connector, Protocol):
+    """Yields canonical parcels (``core.schemas.canonical.Parcel``) without personal data."""
+
+    def fetch_parcels(self, where: str = "1=1") -> Iterable[Any]: ...
 
 
 @runtime_checkable

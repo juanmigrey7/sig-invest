@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIG Invest · Manizales</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/deck.gl@9.1.14/dist.min.js"></script>
+</head>
+<body>
+  <div id="map"></div>
+
+  <aside id="sidebar">
+    <header>
+      <h1>SIG Invest <span>Manizales</span></h1>
+      <form id="search" autocomplete="off">
+        <input id="q" type="search" placeholder="NPN, código catastral, ficha o matrícula"
+               aria-label="Buscar predio">
+        <button type="submit">Buscar</button>
+      </form>
+      <p id="search-msg" role="status"></p>
+    </header>
+
+    <section id="layers">
+      <h2>Capas</h2>
+      <div id="layer-list"><p class="muted">Cargando…</p></div>
+    </section>
+
+    <section id="info" hidden>
+      <h2>Predio</h2>
+      <div id="info-body"></div>
+    </section>
+
+    <footer>
+      <p class="muted">Datos: Alcaldía de Manizales (servidor SIG municipal) · catastro MASORA.
+        Información de referencia, no reemplaza el certificado de tradición ni el concepto de
+        norma de Planeación.</p>
+    </footer>
+  </aside>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,4 @@
-"""Manizales (Colombia) market adapter: registration entry point.
-
-Providers are added phase by phase; Phase 0 only declares market metadata.
-"""
+"""Manizales (Colombia) market adapter: registration entry point."""
 
 from __future__ import annotations
 
@@ -20,9 +17,27 @@ class MarketInfo:
     currency = "COP"
     storage_crs = "EPSG:4326"
     metric_crs = "EPSG:9377"  # MAGNA-SIRGAS / Origen-Nacional
+    metric_srid = 9377
     timezone = "America/Bogota"
+    center = (-75.5138, 5.0689)
+    bbox_wgs84 = (-75.65, 4.95, -75.35, 5.15)
+    identifier_kinds = ("npn", "cadastral_code", "ficha", "nro_ficha", "id_ph2", "matricula")
+
+
+def _zoning():  # factories: providers are built lazily (no network at import time)
+    from .zoning import ManizalesZoning
+
+    return ManizalesZoning()
+
+
+def _parcels():
+    from .parcels import ManizalesParcels
+
+    return ManizalesParcels()
 
 
 def register(reg: Registry) -> None:
     """Register this market's providers in ``reg``."""
-    reg.register(MARKET, ProviderKind.ZONING, "meta", MarketInfo())
+    reg.register(MARKET, ProviderKind.MARKET_INFO, "meta", MarketInfo())
+    reg.register(MARKET, ProviderKind.ZONING, "pot", _zoning)
+    reg.register(MARKET, ProviderKind.PARCEL_SOURCE, "cadastre", _parcels)

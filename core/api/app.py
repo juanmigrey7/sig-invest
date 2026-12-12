@@ -1,18 +1,23 @@
-"""FastAPI application. Phase 0 exposes only health and registry info."""
+"""FastAPI application: health, registry, geospatial API and the static map viewer."""
 
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from core import __version__
+from core.api.geo import router as geo_router
 from core.config import get_settings
 from core.db.session import postgis_version
 from core.logging import configure_logging
 from core.registry import load_adapters, registry
 
 logger = logging.getLogger(__name__)
+
+VIEWER_DIR = Path(__file__).resolve().parents[2] / "viewer"
 
 
 def create_app() -> FastAPI:
@@ -36,4 +41,7 @@ def create_app() -> FastAPI:
     def registry_info() -> list[dict[str, str]]:
         return [{"market": m, "kind": str(k), "name": n} for m, k, n in registry.list()]
 
+    app.include_router(geo_router)
+    if VIEWER_DIR.is_dir():  # served last so API routes win
+        app.mount("/", StaticFiles(directory=VIEWER_DIR, html=True), name="viewer")
     return app

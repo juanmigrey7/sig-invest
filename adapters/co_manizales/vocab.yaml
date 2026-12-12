@@ -1,0 +1,40 @@
+# Manizales local terms -> canonical classes. Keys are matched after normalisation
+# (uppercase, accents removed, spaces collapsed). Values seen live on 2026-12-12 with
+# returnDistinctValues on layer 190 (U-28) of the urban POT service.
+# Terms not listed here go to the review queue (sig.review_item), they are never dropped.
+
+# LAYER field of U-28 (área de actividad)
+activity_area:
+  AA USOS MIXTOS: mixed_use
+  AA RESIDENCIAL UC: residential
+  AA INDUSTRIAL: industrial
+  AA EJE EXTRUCTURANTE: structuring_axis   # sic: "EXTRUCTURANTE" in the source
+
+# TRATAMIENT field of U-28/U-30 (tratamiento urbanístico)
+treatment:
+  DESARROLLO: development
+  CONSOLIDACION: consolidation
+  CONSERVACION: conservation
+  MEJORAMIENTO INTEGRAL: integral_upgrading
+  RENOVACION-REACTIVACION: renewal_reactivation
+  RENOVACION URBANA-REDESARROLLO: renewal_redevelopment
+
+# fixed classes declared per layer in layers.yaml
+layer_class:
+  PERIMETRO URBANO: urban_perimeter
+  LIMITE MUNICIPAL: municipal_boundary
+  AREA CON TRATAMIENTO GEOTECNICO: geotechnical_treatment_area
+  ZONA DE PROTECCION HIDRAULICA: hydraulic_protection_zone
+  FRANJA DE PROTECCION HIDRAULICA: hydraulic_protection_strip
+  AMENAZA POR INUNDACION - RETIRO HIDROLOGICO TR100: flood_hydrologic_setback
+  AMENAZA POR INUNDACION - RETIRO GEOLOGICO: flood_geologic_setback
+  AREA CON PARTICIPACION EN PLUSVALIA: value_capture_area
+  SUELO DE EXPANSION: expansion_land
+  SUELO SUBURBANO: suburban_land
+  FAJA DE PROTECCION DE CORRIENTES: stream_protection_strip
+  AMENAZA ALTA POR INUNDACION: flood_hazard_high
+  AMENAZA MEDIA POR INUNDACION: flood_hazard_medium
+
+# class_field values of risk / road layers (filled from live distinct values)
+risk_level: {}
+road_type: {}
