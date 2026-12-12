@@ -1,0 +1,302 @@
+# Layer catalogue for Manizales (municipal ArcGIS Server, host verified 2026-12-12 from Colombia).
+# Built from the live /layers?f=json listings; see docs/SOURCES.md for counts and retrieval time.
+#
+# Fields per entry
+#   key          stable id used in the database (layer_key)
+#   service      path under services_root (MapServer)
+#   layer_id     ArcGIS layer id
+#   theme        zoning | land_class | risk | protection | road_plan | boundary | value_capture
+#   plan         official map code in the POT (Acuerdo 0958 de 2017) when known
+#   fields       explicit outFields allow-list (never "*"; never personal fields)
+#   class_field  attribute holding the local class (mapped through vocab.yaml)
+#   fixed_class  local class for layers that have no class attribute (the whole layer is one class)
+#   legal_act    act that adopted / modified the layer (UNVERIFIED unless stated in the layer name)
+#   ingest       false = catalogued only (raster, duplicate or out of Phase 1 scope)
+
+services_root: https://sig.manizales.gov.co/wadmzl/rest/services
+default_legal_act: "Acuerdo 0958 de 2017 (POT Manizales)"
+
+layers:
+  # --- Urban POT: 20_WEB/2020_consulta_POT_urbano_web_v10_2 -------------------------------
+  - key: mzl.u.perimeter
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 5
+    title: Perímetro urbano
+    theme: boundary
+    plan: U-2
+    fields: [OBJECTID, NOMBRE]
+    fixed_class: PERIMETRO URBANO
+
+  - key: mzl.u.zoning
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 190
+    title: Áreas de actividad, ámbito normativo y tratamiento
+    theme: zoning
+    plan: U-28
+    fields: [OBJECTID_12, LAYER, TRATAMIENT, NORMATIVA, NOR_USO_SU]
+    class_field: LAYER
+    note: >-
+      Layers 192 (U-29 ámbito normativo), 194 (U-30 tratamientos) and 196 (U-31/32) carry the
+      same 313 polygons and attributes with another symbology; they are catalogued, not re-ingested.
+
+  - key: mzl.u.zoning_u29
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 192
+    title: Ámbitos normativos (duplicate of U-28 polygons)
+    theme: zoning
+    plan: U-29
+    fields: [OBJECTID_12, NORMATIVA]
+    ingest: false
+
+  - key: mzl.u.zoning_u30
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 194
+    title: Tratamientos urbanísticos (duplicate of U-28 polygons)
+    theme: zoning
+    plan: U-30
+    fields: [OBJECTID_12, TRATAMIENT]
+    ingest: false
+
+  - key: mzl.u.atg
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 15
+    title: Áreas con tratamiento geotécnico (ATG)
+    theme: risk
+    plan: D-1
+    # Contractor / supervisor names (CONTRATIST, INTERVENTO) are deliberately not requested.
+    fields: [OBJECTID_1, No_ATG, Id_Atg, COMUNA, BARRIO, MITIGACION]
+    fixed_class: AREA CON TRATAMIENTO GEOTECNICO
+
+  - key: mzl.u.hydraulic_protection
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 20
+    title: Zona de protección hidráulica (zonas)
+    theme: protection
+    plan: U-1
+    fields: [OBJECTID_12, tipo, nombre, orden, ZPHA_minim, ZPS_minima, BUFF_DIST]
+    fixed_class: ZONA DE PROTECCION HIDRAULICA
+    legal_act: "Resolución 1767 del 6 de octubre de 2021 (in layer name)"
+
+  - key: mzl.u.hydraulic_protection_buffer
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 19
+    title: Zona de protección hidráulica (franjas)
+    theme: protection
+    plan: U-1
+    fields: [OBJECTID_12, tipo, nombre, orden, ZPHA_minim, ZPS_minima, BUFF_DIST]
+    fixed_class: FRANJA DE PROTECCION HIDRAULICA
+    legal_act: "Resolución 1767 del 6 de octubre de 2021 (in layer name)"
+
+  - key: mzl.u.flood_hydrologic_setback
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 53
+    title: Inundación – retiro hidrológico TR100 (área virtualmente afectada)
+    theme: risk
+    plan: U-8
+    fields: [OBJECTID, GRIDCODE]
+    fixed_class: AMENAZA POR INUNDACION - RETIRO HIDROLOGICO TR100
+
+  - key: mzl.u.flood_geologic_setback
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 54
+    title: Inundación – retiro geológico (afectación factible)
+    theme: risk
+    plan: U-8
+    fields: [OBJECTID, Id]
+    fixed_class: AMENAZA POR INUNDACION - RETIRO GEOLOGICO
+
+  - key: mzl.u.risk_treatment_adjustments
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 39
+    title: Ajustes tratamientos de zonas de alto riesgo (estudios detallados)
+    theme: risk
+    plan: U-6
+    fields: [OBJECTID, Tratamient, Sector]
+    class_field: Tratamient
+
+  - key: mzl.u.landslide_hazard
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 36
+    title: Amenaza por deslizamiento urbano (raster)
+    theme: risk
+    plan: U-4
+    fields: [OBJECTID]
+    ingest: false
+    note: Raster layer (no vector geometry). UNVERIFIED as vector; candidate for /identify per parcel later.
+
+  - key: mzl.u.landslide_risk
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 37
+    title: Riesgo por deslizamiento urbano indicativo (raster)
+    theme: risk
+    plan: U-5
+    fields: [OBJECTID]
+    ingest: false
+    note: Raster layer; same note as U-4.
+
+  - key: mzl.u.road_plan
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 88
+    title: Red vial arterial urbana
+    theme: road_plan
+    plan: U-13
+    fields: [OBJECTID, NOMVIAL, NOMENCLATU, TIPOVIAPOT, PROYECTO, TIPOLOGIA, CATE_PT]
+    class_field: TIPOVIAPOT
+
+  - key: mzl.u.value_capture_areas
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 198
+    title: Participación en plusvalía – áreas para desarrollo
+    theme: value_capture
+    plan: U-33-A
+    fields: [OBJECTID_12, LAYER, TRATAMIENT, NORMATIVA, NOR_USO_SU]
+    fixed_class: AREA CON PARTICIPACION EN PLUSVALIA
+
+  # --- Rural POT: 20_WEB/2020_consulta_POT_rural_web_v10_2 --------------------------------
+  - key: mzl.r.municipal_boundary
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 26
+    title: Límite municipal
+    theme: boundary
+    plan: G-1
+    fields: [OBJECTID_1, LIMI_MUNIC]
+    fixed_class: LIMITE MUNICIPAL
+
+  - key: mzl.r.expansion_km41
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 30
+    title: Suelo de expansión Km 41
+    theme: land_class
+    plan: G-1
+    fields: [OBJECTID_12]
+    fixed_class: SUELO DE EXPANSION
+
+  - key: mzl.r.expansion_aurora
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 31
+    title: Sector La Aurora (plan parcial, Decreto 0289 de 2015)
+    theme: land_class
+    plan: G-1
+    fields: [OBJECTID]
+    fixed_class: SUELO DE EXPANSION
+    legal_act: "Decreto 0289 de 2015 (in layer name)"
+
+  - key: mzl.r.expansion_occidental
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 32
+    title: Suelo de expansión occidental (La Palma)
+    theme: land_class
+    plan: G-1
+    # FICHA_NUEV / ID_PH2 are cadastral codes, not personal data.
+    fields: [OBJECTID_1, FICHA_NUEV, ID_PH2, nom_vereda]
+    fixed_class: SUELO DE EXPANSION
+
+  - key: mzl.r.expansion_rosario
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 33
+    title: Suelo de expansión El Rosario
+    theme: land_class
+    plan: G-1
+    fields: [OBJECTID]
+    fixed_class: SUELO DE EXPANSION
+
+  - key: mzl.r.suburban_centralities
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 34
+    title: Centralidades suburbanas La Manuela y Tres Puertas
+    theme: land_class
+    plan: G-1
+    fields: [OBJECTID, nombre]
+    fixed_class: SUELO SUBURBANO
+
+  - key: mzl.r.suburban
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 35
+    title: Suelo suburbano propuesto
+    theme: land_class
+    plan: G-1
+    fields: [OBJECTID, TIPO_, NOM_VIA, CATEGORIA]
+    fixed_class: SUELO SUBURBANO
+
+  - key: mzl.r.stream_protection_30m
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 64
+    title: Faja mínima de protección de corrientes (30 m)
+    theme: protection
+    plan: R-2
+    fields: [OBJECTID, NMG, BUFF_DIST]
+    fixed_class: FAJA DE PROTECCION DE CORRIENTES
+    legal_act: "Resolución Corpocaldas 0193 de 2020 (in layer name)"
+
+  - key: mzl.r.landslide_risk
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 126
+    title: Riesgo por deslizamiento rural (indicativo)
+    theme: risk
+    plan: R-12
+    fields: [OBJECTID, SUSCEPTIBILIDAD]
+    class_field: SUSCEPTIBILIDAD
+
+  - key: mzl.r.landslide_susceptibility
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 114
+    title: Susceptibilidad por deslizamiento rural
+    theme: risk
+    plan: R-9
+    fields: [OBJECTID, SUSCEPTIBILIDAD]
+    class_field: SUSCEPTIBILIDAD
+
+  - key: mzl.r.flood_high
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 137
+    title: Amenaza alta por inundación rural
+    theme: risk
+    plan: R-14
+    fields: [OBJECTID_1, Faja]
+    fixed_class: AMENAZA ALTA POR INUNDACION
+
+  - key: mzl.r.flood_medium
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 138
+    title: Amenaza media por inundación rural
+    theme: risk
+    plan: R-14
+    fields: [OBJECTID_12, NOMBRE, BUFF_DIST]
+    fixed_class: AMENAZA MEDIA POR INUNDACION
+
+  - key: mzl.r.rosario_landslide_hazard
+    service: 20_WEB/2020_consulta_POT_rural_web_v10_2
+    layer_id: 160
+    title: Amenaza por deslizamiento – suelo de expansión El Rosario
+    theme: risk
+    plan: U4-A
+    fields: [OBJECTID, Proceso, Amenaza]
+    class_field: Amenaza
+
+  # --- Cadastre: 2022_WEB ------------------------------------------------------------------
+  - key: mzl.cad.urban_parcels
+    service: 2022_WEB/2022_consulta_catas_urbano_web_NEW
+    layer_id: 1
+    title: Límite predial urbano
+    theme: parcels
+    # Geometry layer has no owner fields; attributes come from table 6 (below) joined by id_ph2.
+    fields: [OBJECTID, npn, id_ph2, local_id, area_geo]
+    ingest: parcels
+
+  - key: mzl.cad.urban_attributes
+    service: 2022_WEB/2022_consulta_catas_urbano_web_NEW
+    layer_id: 6
+    title: Catastro MASORA (tabla urbana)
+    theme: parcels
+    # Address of the property is not personal data; owner name and ID are not in this table.
+    fields: [OBJECTID, Ficha_Nuev, id_ph2, nro_ficha, AREA_CONS, area_lote_privada, destino_economico, VIGENCIA]
+    ingest: parcel_attributes
+
+  - key: mzl.cad.rural_parcels
+    service: 2022_WEB/2022_consulta_catas_rural_web_NEW
+    layer_id: 1
+    title: Límite predial rural
+    theme: parcels
+    fields: [OBJECTID, npn, id_ph2, local_id, area_geo]
+    ingest: false
+    note: Catalogued for Phase 2+; Phase 1 loads urban parcels only.
