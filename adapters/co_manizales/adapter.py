@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from core.interfaces import ProviderKind
 from core.registry import Registry
 
@@ -22,6 +24,8 @@ class MarketInfo:
     center = (-75.5138, 5.0689)
     bbox_wgs84 = (-75.65, 4.95, -75.35, 5.15)
     identifier_kinds = ("npn", "cadastral_code", "ficha", "nro_ficha", "id_ph2", "matricula")
+    legend_file = Path(__file__).with_name("legend.yaml")
+    interpretation_file = Path(__file__).with_name("interpretation.yaml")
 
 
 def _zoning():  # factories: providers are built lazily (no network at import time)

@@ -23,6 +23,11 @@
       <p id="search-msg" role="status"></p>
     </header>
 
+    <details id="legend">
+      <summary>¿Cómo leer el mapa?</summary>
+      <div id="legend-body"><p class="muted">Cargando…</p></div>
+    </details>
+
     <section id="layers">
       <h2>Capas</h2>
       <div id="layer-list"><p class="muted">Cargando…</p></div>
@@ -30,7 +35,12 @@
 
     <section id="info" hidden>
       <h2>Predio</h2>
-      <div id="info-body"></div>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="info-body" role="tab">Datos</button>
+        <button type="button" class="tab" data-tab="interp-body" role="tab">Interpretación</button>
+      </div>
+      <div id="info-body" class="tabpane"></div>
+      <div id="interp-body" class="tabpane" hidden></div>
     </section>
 
     <footer>

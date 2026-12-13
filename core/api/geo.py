@@ -5,13 +5,16 @@ from __future__ import annotations
 import json
 import re
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
+import yaml
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import text
 
 from core.db.session import get_engine
 from core.interfaces import ProviderKind
+from core.interpret import interpret, load_config
 from core.registry import RegistryError, registry
 
 router = APIRouter()
@@ -30,6 +33,24 @@ def metric_srid(market: str) -> int:
         return int(registry.get(market, ProviderKind.MARKET_INFO, "meta").metric_srid)
     except (RegistryError, AttributeError) as exc:
         raise HTTPException(500, f"market {market!r} has no metric CRS configured") from exc
+
+
+def market_info(market: str) -> Any:
+    """Registered ``MarketInfo`` of a market."""
+    try:
+        return registry.get(market, ProviderKind.MARKET_INFO, "meta")
+    except RegistryError as exc:
+        raise HTTPException(404, f"unknown market {market!r}") from exc
+
+
+@lru_cache(maxsize=16)
+def _interpretation_config(path: str) -> dict[str, Any]:
+    return load_config(Path(path))
+
+
+@lru_cache(maxsize=16)
+def _legend(path: str) -> dict[str, Any]:
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
 def default_market() -> str:
@@ -175,6 +196,28 @@ def _dedupe_lines(overlays: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if key not in nearest or o["distance_m"] < nearest[key]["distance_m"]:
             nearest[key] = o
     return out + sorted(nearest.values(), key=lambda o: o["distance_m"])
+
+
+@router.get("/legend")
+def legend(market: str | None = None) -> dict[str, Any]:
+    """Map legend of the market (colours and plain-language meaning of each layer group)."""
+    info = market_info(market or default_market())
+    path = getattr(info, "legend_file", None)
+    if not path or not Path(path).is_file():
+        raise HTTPException(404, "this market has no legend")
+    return _legend(str(path))
+
+
+@router.get("/parcels/{code}/interpretation")
+def parcel_interpretation(code: str, market: str | None = None) -> dict[str, Any]:
+    """Rule-based plain-language interpretation of a parcel (no LLM)."""
+    market = market or default_market()
+    path = getattr(market_info(market), "interpretation_file", None)
+    if not path or not Path(path).is_file():
+        raise HTTPException(404, "this market has no interpretation rules")
+    feature = parcel(code, market)
+    result = interpret(feature["properties"], _interpretation_config(str(path)))
+    return {"npn": feature["properties"]["npn"], "market": market, **result}
 
 
 @router.get("/parcels/{code}")

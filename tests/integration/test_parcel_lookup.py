@@ -168,3 +168,27 @@ def test_restriction_union_counts_overlaps_once(client: TestClient) -> None:
     assert 8_000 < r["union_m2"] < 8_200  # 8,088 m2 on 2026-12-12 data
     assert abs(r["union_m2"] + r["free_m2"] - props["area_m2"]) < 1
     assert r["valuation"] == "estimated"
+
+
+def test_interpretation_of_validation_lot_matches_thresholds(client: TestClient) -> None:
+    from core.interpret import load_config
+
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    cfg = load_config(
+        Path(__file__).resolve().parents[2] / "adapters" / "co_manizales" / "interpretation.yaml"
+    )
+    res = client.get(f"/parcels/{data['parcel']['npn']}/interpretation", params={"market": MARKET})
+    # zz_test has no interpretation file registered -> 404; evaluate directly on the lookup.
+    assert res.status_code == 404
+    from core.interpret import interpret
+
+    props = _lookup(client, data["parcel"]["npn"])["properties"]
+    r = interpret(props, cfg)
+    pct = props["restrictions"]["union_pct"]
+    expected = next(b["color"] for b in cfg["semaforo"]["bands"] if pct < b["below"])
+    assert r["semaforo"]["color"] == expected
+    assert r["semaforo"]["color"] in ("amarillo", "rojo")
+    ids = {s["id"] for k in ("puntos_a_favor", "puntos_en_contra") for s in r[k]}
+    assert {"treatment_development", "activity_mixed_use", "atg", "hydraulic_protection"} <= ids
+    assert "ATG 324" in " ".join(s["text"] for s in r["puntos_en_contra"])
+    assert r["disclaimer"]

@@ -37,7 +37,7 @@ const CANONICAL_ES = {
   renewal_redevelopment: "Renovación – redesarrollo",
 };
 
-const state = { layers: [], visible: new Set(DEFAULT_ON), selected: null };
+const state = { layers: [], visible: new Set(DEFAULT_ON), selected: null, legend: null };
 
 const map = new maplibregl.Map({
   container: "map",
@@ -197,6 +197,7 @@ async function showParcel(code, fly) {
   const feature = await res.json();
   state.selected = feature;
   renderParcel(feature);
+  loadInterpretation(feature.properties.npn);
   refresh();
   if (fly) {
     const { lon, lat } = feature.properties;
@@ -239,7 +240,96 @@ document.getElementById("search").addEventListener("submit", (ev) => {
   if (q) showParcel(q, true);
 });
 
+function applyLegendColors(legend) {
+  for (const [k, v] of Object.entries(legend.themes || {})) THEME_COLOR[k] = v.color;
+  for (const [k, v] of Object.entries(legend.zoning_classes || {})) {
+    if (k !== "_other") CLASS_COLOR[k] = v.color;
+    else THEME_COLOR.zoning = v.color;
+  }
+}
+
+function renderLegend(legend) {
+  const sw = (c, line) => `<span class="swatch${line ? " line" : ""}" style="background:rgb(${c.join(",")})"></span>`;
+  let html = `<p class="muted">${esc(legend.intro || "")}</p>`;
+  html += '<div class="group">Norma urbana · área de actividad</div>';
+  for (const v of Object.values(legend.zoning_classes || {})) {
+    html += `<div class="item">${sw(v.color)}<div><b>${esc(v.label)}</b> ${esc(v.text)}</div></div>`;
+  }
+  html += '<div class="group">Capas</div>';
+  for (const v of Object.values(legend.themes || {})) {
+    html += `<div class="item">${sw(v.color, v.symbol === "line")}<div><b>${esc(v.label)}</b> ${esc(v.text)}</div></div>`;
+  }
+  if (legend.selected) {
+    html += `<div class="item">${sw(legend.selected.color, true)}<div>${esc(legend.selected.text)}</div></div>`;
+  }
+  for (const m of legend.missing || []) html += `<p class="muted">No disponible: ${esc(m)}</p>`;
+  document.getElementById("legend-body").innerHTML = html;
+}
+
+const SEMAFORO_ES = { verde: "Verde", amarillo: "Amarillo", rojo: "Rojo" };
+const LIST_TITLES = [
+  ["puntos_a_favor", "A favor"],
+  ["puntos_en_contra", "En contra"],
+  ["que_falta_verificar", "Qué falta verificar"],
+  ["siguientes_analisis", "Siguientes análisis sugeridos"],
+];
+
+function factTip(facts) {
+  return (facts || []).map((f) => `${f.key} = ${f.value} (${f.valuation === "estimated" ? "estimado" : "observado"}; fuente: ${f.source})`).join("\n");
+}
+
+function renderInterpretation(r) {
+  const s = r.semaforo;
+  let html = `<div class="semaforo ${esc(s.color)}"><span class="dot"></span>
+    <div><b>Semáforo: ${esc(SEMAFORO_ES[s.color] || s.color)}</b><br>${s.reasons.map(esc).join("<br>")}</div></div>
+    <p class="headline">${esc(r.headline)}</p>
+    <p class="muted">Confianza de la interpretación: ${esc(r.confianza)} · pase el mouse sobre cada punto para ver el dato y su fuente.</p>`;
+  for (const [key, title] of LIST_TITLES) {
+    const items = r[key] || [];
+    if (!items.length) continue;
+    html += `<h3>${esc(title)}</h3><ul class="interp">`;
+    for (const it of items) html += `<li title="${esc(factTip(it.facts))}">${esc(it.text)}</li>`;
+    html += "</ul>";
+  }
+  if ((r.que_significa || []).length) {
+    html += "<h3>¿Qué significa?</h3>";
+    for (const g of r.que_significa) {
+      html += `<details class="term"><summary>${esc(g.termino)}</summary><p>${esc(g.explicacion)}</p></details>`;
+    }
+  }
+  html += `<p class="warn">${esc(r.disclaimer)}</p>`;
+  document.getElementById("interp-body").innerHTML = html;
+}
+
+async function loadInterpretation(code) {
+  const box = document.getElementById("interp-body");
+  box.innerHTML = '<p class="muted">Calculando…</p>';
+  const res = await fetch(`/parcels/${encodeURIComponent(code)}/interpretation`);
+  if (!res.ok) {
+    box.innerHTML = '<p class="muted">Interpretación no disponible para este predio.</p>';
+    return;
+  }
+  renderInterpretation(await res.json());
+}
+
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".tabpane").forEach((p) => { p.hidden = p.id !== btn.dataset.tab; });
+  });
+});
+
 async function init() {
+  try {
+    const lg = await fetch("/legend");
+    if (lg.ok) {
+      state.legend = await lg.json();
+      applyLegendColors(state.legend);
+      renderLegend(state.legend);
+    }
+  } catch (e) {
+    console.warn("legend not loaded", e);
+  }
   const res = await fetch("/layers");
   state.layers = await res.json();
   renderLayerList();

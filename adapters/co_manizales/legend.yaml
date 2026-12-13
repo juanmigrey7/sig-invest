@@ -1,0 +1,87 @@
+# Map legend for the viewer ("¿Cómo leer el mapa?"). Colours are RGB and are the ones the
+# viewer actually draws (the viewer reads them from here). Texts are for the owner, in Spanish.
+# Do not invent meanings: where the source publishes no legend, say so.
+
+version: 1
+title: "¿Cómo leer el mapa?"
+intro: >
+  Cada capa se activa o apaga en la lista. Los colores son transparentes, así que donde dos
+  capas se cruzan el color se mezcla (por ejemplo, rojo + azul se ve morado).
+
+# Fill colour of "Norma urbana" (plano U-28) by área de actividad.
+zoning_classes:
+  mixed_use:
+    color: [244, 140, 6]
+    label: Usos mixtos
+    text: Naranja. Permite combinar vivienda, comercio y servicios.
+  residential:
+    color: [250, 204, 21]
+    label: Residencial
+    text: Amarillo. Prioriza la vivienda.
+  industrial:
+    color: [139, 92, 246]
+    label: Industrial
+    text: Violeta. Actividades productivas.
+  structuring_axis:
+    color: [220, 38, 38]
+    label: Eje estructurante
+    text: Rojo intenso. Corredores sobre vías principales.
+  _other:
+    color: [180, 180, 180]
+    label: Sin área de actividad
+    text: Gris. Polígono de norma sin área de actividad en la fuente.
+
+themes:
+  parcels:
+    color: [90, 90, 90]
+    symbol: line
+    label: Predios
+    text: Líneas grises finas. Límites de los predios del catastro (aparecen al acercarse, zoom 14).
+  zoning:
+    color: [180, 180, 180]
+    symbol: fill
+    label: Norma urbana
+    text: >
+      Color según el área de actividad (ver arriba). Al pasar el mouse aparecen el ámbito
+      normativo (AN) y el tratamiento (Desarrollo, Consolidación, Renovación…).
+  land_class:
+    color: [34, 197, 94]
+    symbol: fill
+    label: Clasificación del suelo
+    text: Verde. Perímetro urbano, suelos de expansión y suburbanos.
+  value_capture:
+    color: [217, 70, 239]
+    symbol: fill
+    label: Plusvalía
+    text: Fucsia. Áreas donde aplica participación en plusvalía (plano U-33-A).
+  protection:
+    color: [37, 99, 235]
+    symbol: fill
+    label: Protección ambiental
+    text: Azul. Protección hidráulica de quebradas y franjas de protección de corrientes.
+  risk:
+    color: [220, 38, 38]
+    symbol: fill
+    label: Amenaza y riesgo
+    text: >
+      Rojo. Áreas con tratamiento geotécnico (ATG), retiros por inundación, ajustes de riesgo y
+      amenaza rural. Rojo sobre azul se ve morado.
+  road_plan:
+    color: [55, 65, 81]
+    symbol: line
+    label: Plan vial
+    text: >
+      Líneas gris oscuro. Ejes del plan vial (plano U-13). Los códigos de tipo de vía (0 a 4)
+      no tienen leyenda publicada: no se interpretan.
+  boundary:
+    color: [17, 24, 39]
+    symbol: line
+    label: Límites
+    text: Línea negra. Límite municipal.
+
+selected:
+  color: [31, 111, 235]
+  text: Contorno azul grueso. El predio seleccionado.
+
+missing:
+  - Amenaza y riesgo por deslizamiento urbano (planos U-4 y U-5) solo existen como imagen en la fuente; no están en el mapa.
