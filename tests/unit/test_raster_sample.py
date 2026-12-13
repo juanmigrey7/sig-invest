@@ -29,6 +29,7 @@ def test_sampler_reads_pixel_values(tmp_path: Path) -> None:
             "results": [
                 {"layerId": 36, "attributes": {"Raster.Value": "3"}},
                 {"layerId": 37, "attributes": {"Raster.Value": "4"}},
+                {"layerId": 230, "attributes": {"Raster.Value": "2", "Raster.CLASE": "15-30"}},
             ]
         }
         return httpx.Response(200, content=json.dumps(body))
@@ -43,5 +44,19 @@ def test_sampler_reads_pixel_values(tmp_path: Path) -> None:
     layers = {layer.key: layer for layer in sampler.raster_layers()}
     assert layers["mzl.u.landslide_hazard"].labels_status.startswith("UNVERIFIED")
     out = sampler.sample_points([(-75.48, 5.043), (-75.481, 5.044)])
-    assert out == [{"mzl.u.landslide_hazard": "3", "mzl.u.landslide_risk": "4"}] * 2
+    assert (
+        out
+        == [{"mzl.u.landslide_hazard": "3", "mzl.u.landslide_risk": "4", "mzl.u.slope": "15-30"}]
+        * 2
+    )
     assert len(calls) == 2 and all("identify" in str(u) for u in calls)
+
+
+def test_slope_label_is_kept_as_class() -> None:
+    from core.geo.raster_sample import RasterLayer, summarize
+
+    slope = RasterLayer("mzl.u.slope", "Pendientes", "slope", "x")
+    s = summarize(slope, ["15-30", "15-30", "30-40", None])
+    assert s["distribution"] == {"15-30": 66.7, "30-40": 33.3}
+    hazard = RasterLayer("h", "h", "landslide_hazard", "x", {"1": "low"})
+    assert summarize(hazard, ["1", "7"])["distribution"] == {"low": 50.0, "value_7": 50.0}

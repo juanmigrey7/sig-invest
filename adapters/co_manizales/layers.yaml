@@ -142,6 +142,22 @@ layers:
     value_labels_status: "UNVERIFIED: inferred from the order of the server legend"
     note: Raster layer; same sampling and legend caveat as U-4.
 
+  - key: mzl.u.slope
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 230
+    title: Pendientes del terreno (raster)
+    theme: risk
+    plan: D-2B
+    fields: [OBJECTID]
+    ingest: sample
+    canonical: slope
+    # identify returned the class range in the raster attribute table during the manual
+    # analysis of 2026-12-12/13 (classes 0-15, 15-30, 30-40, 40-60, >60 degrees).
+    # The exact attribute name is matched case-insensitively (any "*.Clase").
+    label_attribute: Raster.Clase
+    value_labels_status: "class read from the raster attribute table (attribute name UNVERIFIED)"
+    note: Raster layer; sampled per area on demand. Degrees vs. percent of the ranges UNVERIFIED.
+
   - key: mzl.u.road_plan
     service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
     layer_id: 88

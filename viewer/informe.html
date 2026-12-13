@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Informe de área · SIG Invest</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+  <style>
+    body { overflow: auto; }
+    main { max-width: 900px; margin: 0 auto; padding: 24px; font-size: 14px; }
+    #rmap { position: relative; height: 420px; border: 1px solid var(--line); border-radius: 6px; margin: 12px 0; }
+    .kpis { grid-template-columns: repeat(3, 1fr); }
+    .noprint { margin-bottom: 12px; }
+    @media print {
+      .noprint { display: none; }
+      main { padding: 0; max-width: none; }
+      details.rep > summary { list-style: none; }
+      details.rep { break-inside: avoid-page; }
+      #rmap { height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="noprint btnrow">
+      <a href="/" class="small btnlike">← Volver al mapa</a>
+      <button type="button" class="small" onclick="window.print()">🖨️ Imprimir / guardar PDF</button>
+      <a id="kml" class="small btnlike">🌍 KML para Google Earth</a>
+    </div>
+    <h1>SIG Invest <span>Informe de área</span></h1>
+    <div id="rmap"></div>
+    <p class="muted small">Naranja: área trazada · verde: aprovechable (libre de restricciones y dentro de predios privados) · rojo: con
+      restricciones de riesgo o protección. Fondo: ortofoto 2021 de la Alcaldía de Manizales.</p>
+    <div id="body"><p class="muted">Cargando…</p></div>
+  </main>
+  <script type="module">
+    import { reportHTML, suggestionsHTML, esc } from "./site_report.js";
+
+    const id = new URLSearchParams(location.search).get("area");
+    const body = document.getElementById("body");
+    const ORTHO = "https://sig.manizales.gov.co/wadmzl/rest/services/Ortofotomapas/" +
+      "2020_ORTOFOLIDAR_2021/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857" +
+      "&size=256,256&format=jpg&transparent=false&f=image";
+
+    async function main() {
+      if (!id) { body.innerHTML = '<p class="warn">Falta el parámetro ?area=</p>'; return; }
+      document.getElementById("kml").href = `/sites/${id}/kml`;
+      const res = await fetch(`/sites/${id}/analysis`);
+      if (!res.ok) { body.innerHTML = '<p class="warn">Esta área no tiene análisis guardado.</p>'; return; }
+      const r = await res.json();
+      document.title = `${r.site.name} · Informe SIG Invest`;
+      body.innerHTML = reportHTML(r, { open: true });
+      const a = await fetch(`/sites/${id}/assist`).then((x) => x.json()).catch(() => ({}));
+      if (a.status === "done") {
+        body.insertAdjacentHTML("afterbegin", `<details class="rep" open><summary>Sugerencias de Claude</summary>${suggestionsHTML(a)}</details>`);
+      }
+      const [x1, y1, x2, y2] = r.site.bbox;
+      const map = new maplibregl.Map({
+        container: "rmap", preserveDrawingBuffer: true,
+        style: { version: 8, sources: {
+          ortho: { type: "raster", tiles: [ORTHO], tileSize: 256, attribution: "Ortofoto 2021 © Alcaldía de Manizales" } },
+          layers: [{ id: "bg", type: "background", paint: { "background-color": "#e5e7eb" } },
+                   { id: "ortho", type: "raster", source: "ortho" }] },
+        bounds: [[x1, y1], [x2, y2]], fitBoundsOptions: { padding: 40 },
+      });
+      map.on("load", () => {
+        map.resize();
+        map.fitBounds([[x1, y1], [x2, y2]], { padding: 40, duration: 0 });
+        const g = r.areas.geometry || {};
+        const add = (key, geom, paint, type = "fill") => {
+          if (!geom) return;
+          map.addSource(key, { type: "geojson", data: geom });
+          map.addLayer({ id: key, type, source: key, paint });
+        };
+        add("restricted", g.restricted, { "fill-color": "#dc2626", "fill-opacity": 0.35 });
+        add("free", g.free_private || g.free, { "fill-color": "#16a34a", "fill-opacity": 0.35 });
+        add("site", r.site.geometry, { "line-color": "#f97316", "line-width": 3 }, "line");
+      });
+    }
+    main().catch((e) => { body.innerHTML = `<p class="warn">${esc(String(e))}</p>`; });
+  </script>
+</body>
+</html>
