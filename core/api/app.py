@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from core import __version__
+from core.api.auctions import router as auctions_router
 from core.api.geo import router as geo_router
 from core.config import get_settings
 from core.db.session import postgis_version
@@ -42,6 +43,7 @@ def create_app() -> FastAPI:
         return [{"market": m, "kind": str(k), "name": n} for m, k, n in registry.list()]
 
     app.include_router(geo_router)
+    app.include_router(auctions_router)
     if VIEWER_DIR.is_dir():  # served last so API routes win
         app.mount("/", StaticFiles(directory=VIEWER_DIR, html=True), name="viewer")
     return app

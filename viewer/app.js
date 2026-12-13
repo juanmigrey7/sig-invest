@@ -37,7 +37,18 @@ const CANONICAL_ES = {
   renewal_redevelopment: "Renovación – redesarrollo",
 };
 
-const state = { layers: [], visible: new Set(DEFAULT_ON), selected: null, legend: null };
+const state = { layers: [], visible: new Set(DEFAULT_ON), selected: null, legend: null,
+  auctions: [], auctionsOn: true };
+
+const KIND_ES = { apartment: "Apartamento", house: "Casa", lot: "Lote", farm: "Predio rural",
+  commercial: "Local", office: "Oficina", warehouse: "Bodega", other: "Inmueble", unknown: "Inmueble" };
+const PROCESS_ES = { ejecutivo: "Ejecutivo", ejecutivo_garantia_real: "Ejecutivo hipotecario",
+  divisorio: "Divisorio", sucesion: "Sucesión", liquidacion: "Liquidación",
+  restitucion: "Restitución", otro: "Otro" };
+const GEOCODE_ES = { registry_number: "por matrícula", cadastral_code: "por código catastral",
+  cadastral_code_prefix: "por código catastral (aprox.)", address_cadastre: "por dirección",
+  address_same_block: "por dirección (misma cuadra)", municipality_seat: "solo municipio (aprox.)",
+  address_cadastre_ambiguous: "por dirección (varios predios)", not_located: "sin ubicar" };
 
 const map = new maplibregl.Map({
   container: "map",
@@ -85,6 +96,23 @@ function deckLayers() {
       updateTriggers: { getFillColor: layer.key },
     }));
   }
+  if (state.auctionsOn && state.auctions.length) {
+    out.push(new deck.ScatterplotLayer({
+      id: "auctions",
+      data: state.auctions,
+      pickable: true,
+      stroked: true,
+      radiusUnits: "pixels",
+      getPosition: (f) => f.geometry.coordinates,
+      getRadius: (f) => (f.properties.in_band ? 11 : 7),
+      getFillColor: (f) => (f.properties.status === "closed" ? [150, 150, 150, 160]
+        : f.properties.in_band ? [234, 88, 12, 230] : [124, 58, 237, 200]),
+      getLineColor: (f) => (f.properties.geocode_confidence < 0.5 ? [250, 204, 21, 255]
+        : [255, 255, 255, 255]),
+      lineWidthUnits: "pixels",
+      getLineWidth: (f) => (f.properties.geocode_confidence < 0.5 ? 3 : 1.5),
+    }));
+  }
   if (state.selected) {
     out.push(new deck.GeoJsonLayer({
       id: "selected",
@@ -108,12 +136,20 @@ function getTooltip({ object, layer }) {
   if (!object || !layer) return null;
   const p = object.properties || {};
   if (layer.id === "mvt-parcels") return `Predio ${p.npn || ""}`;
+  if (layer.id === "auctions") {
+    return `Remate · ${KIND_ES[p.kind] || "Inmueble"} · ${p.municipality || ""}\n` +
+      `Avalúo ${money(p.appraisal)} · ${p.auction_at ? p.auction_at.slice(0, 10) : "sin fecha"}`;
+  }
   const parts = [p.local_class, p.norm_code, p.treatment && CANONICAL_ES[p.treatment]]
     .filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
 
 async function onMapClick(info) {
+  if (info.object && info.layer && info.layer.id === "auctions") {
+    renderAuction(info.object);
+    return true;
+  }
   if (info.object && info.layer && info.layer.id === "mvt-parcels") {
     await showParcel(info.object.properties.npn, false);
     return true;
@@ -346,6 +382,98 @@ document.querySelectorAll(".tab").forEach((btn) => {
   });
 });
 
+const money = (v) => (v == null ? "—" : "$" + Number(v).toLocaleString("es-CO",
+  { maximumFractionDigits: 0 }));
+
+function auctionQuery() {
+  const v = (id) => document.getElementById(id);
+  const q = new URLSearchParams({
+    band_min: String(Math.round(Number(v("auc-min").value || 0) * 1e6)),
+    band_max: String(Math.round(Number(v("auc-max").value || 0) * 1e6)),
+    include_closed: String(v("auc-closed").checked),
+    only_band: String(v("auc-band").checked),
+  });
+  if (v("auc-from").value) q.set("date_from", v("auc-from").value);
+  if (v("auc-to").value) q.set("date_to", v("auc-to").value);
+  return q;
+}
+
+async function loadAuctions() {
+  const list = document.getElementById("auction-list");
+  try {
+    const res = await fetch(`/auctions?${auctionQuery()}`);
+    if (!res.ok) throw new Error(res.statusText);
+    state.auctions = (await res.json()).features;
+  } catch (e) {
+    list.innerHTML = '<p class="muted">No se pudieron cargar los remates.</p>';
+    return;
+  }
+  const inBand = state.auctions.filter((f) => f.properties.in_band).length;
+  list.innerHTML = `<p class="muted">${state.auctions.length} remates · ${inBand} en el rango</p>` +
+    state.auctions.map((f, i) => {
+      const p = f.properties;
+      return `<div class="auc-item ${p.in_band ? "band" : ""}" data-i="${i}">
+        <span class="when">${esc(p.auction_at ? p.auction_at.slice(0, 10) : "sin fecha")}</span>
+        · ${esc(KIND_ES[p.kind] || "Inmueble")} · ${esc(p.municipality || "")}<br>
+        Avalúo ${money(p.appraisal)} · Base ${money(p.base_value)}
+        ${p.in_band ? '<span class="badge band">rango</span>' : ""}
+        ${p.geocode_confidence < 0.5 ? '<span class="badge low">ubicación aprox.</span>' : ""}
+      </div>`;
+    }).join("");
+  list.querySelectorAll(".auc-item").forEach((el) => el.addEventListener("click", () => {
+    const f = state.auctions[Number(el.dataset.i)];
+    map.flyTo({ center: f.geometry.coordinates, zoom: Math.max(map.getZoom(), 15) });
+    renderAuction(f);
+  }));
+  refresh();
+}
+
+function renderAuction(f) {
+  const p = f.properties;
+  const box = document.getElementById("auction-info");
+  const base = p.base_value != null
+    ? `${money(p.base_value)}${p.base_pct ? ` (${fmt(p.base_pct)} %)` : ""} ${tag(p.base_valuation)}`
+    : (p.base_pct ? `${fmt(p.base_pct)} % del avalúo` : "—");
+  const rows = [
+    ["Fecha del remate", p.auction_at ? p.auction_at.replace("T", " ").slice(0, 16) : "sin fecha"],
+    ["Estado", { new: "Nuevo", updated: "Actualizado", closed: "Ya pasó" }[p.status] || p.status],
+    ["Tipo", KIND_ES[p.kind] || "Inmueble"],
+    ["Municipio", p.municipality || "—"],
+    ["Avalúo", `${money(p.appraisal)} ${tag("observed")}`],
+    ["Base", base],
+    ["Para participar consignar", p.deposit_pct ? `${fmt(p.deposit_pct)} % del avalúo` : "—"],
+    ["Parte que se remata", p.share_pct ? `${fmt(p.share_pct, 2)} % (cuota parte)` : "No indica cuota (se asume 100 %)"],
+    ["Proceso", PROCESS_ES[p.process_type] || "—"],
+    ["Juzgado", p.court || "—"],
+    ["Radicado", p.radicado || "—"],
+    ["Matrícula(s)", (p.matriculas || []).join(", ") || "—"],
+    ["Dirección (normalizada)", p.address_norm || "—"],
+    ["Ubicación en el mapa", `${GEOCODE_ES[p.geocode_method] || p.geocode_method} · confianza ${fmt(p.geocode_confidence, 2)}`],
+    ["Modalidad", p.modality === "virtual" ? "Virtual" : (p.modality || "—")],
+    ["Publicado", `${p.published_on || "—"}${p.times_published > 1 ? ` · ${p.times_published} avisos` : ""}`],
+  ];
+  const issues = p.issues.length
+    ? `<p class="warn small">Datos por revisar: ${esc(p.issues.join(", "))}</p>` : "";
+  document.getElementById("auction-body").innerHTML = `
+    <p class="warn"><strong>⚠ Verificación obligatoria.</strong> ${esc(p.warning)}</p>
+    ${issues}
+    <table class="kv">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${
+      k === "Avalúo" || k === "Base" ? v : esc(v)}</td></tr>`).join("")}</table>
+    <p><a href="${esc(p.notice_url)}" target="_blank" rel="noopener noreferrer">Ver el aviso original
+      en La Patria</a> (código ${esc(p.notice_code || "")})</p>`;
+  box.hidden = false;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+document.getElementById("auction-filter").addEventListener("change", (ev) => {
+  if (ev.target.id === "auc-on") {
+    state.auctionsOn = ev.target.checked;
+    refresh();
+    return;
+  }
+  loadAuctions();
+});
+
 async function init() {
   try {
     const lg = await fetch("/legend");
@@ -361,6 +489,7 @@ async function init() {
   state.layers = await res.json();
   renderLayerList();
   refresh();
+  loadAuctions();
   const code = new URLSearchParams(location.search).get("predio");
   if (code) showParcel(code, true);
 }
