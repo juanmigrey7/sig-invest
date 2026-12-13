@@ -109,6 +109,7 @@ class ExtractedNotice:
     share_pct: float | None = None
     secuestre_entity: str | None = None
     plaintiff_entity: str | None = None
+    assets: list[dict[str, Any]] = field(default_factory=list)  # per-asset appraisals
     issues: list[str] = field(default_factory=list)
 
     def as_json(self) -> dict[str, Any]:
@@ -357,8 +358,9 @@ def _deposit(up: str) -> float | None:
     return None
 
 
-def _appraisal(up: str) -> tuple[int | None, bool]:
-    values = []
+def _appraisal_hits(up: str) -> list[tuple[int, int]]:
+    """(position, value) of every appraisal amount, skipping % of the appraisal and the base."""
+    hits = []
     for m in re.finditer(r"AVALU\w*", up):
         if re.search(
             r"%\)?\s*(?:DEL|DE\s+DICHO|DE\s+SU)?\s*(?:VALOR\s+(?:TOTAL\s+)?)?(?:DEL\s+)?$",
@@ -369,9 +371,39 @@ def _appraisal(up: str) -> tuple[int | None, bool]:
             continue
         v = _money_after(up, m.end(), 260, stop=r"POSTURA|BASE|POSTOR|\.\s[A-Z]{4,}\s*:")
         if v:
-            values.append(v)
-    distinct = sorted(set(values))
-    return (values[0] if values else None), len(distinct) > 1
+            hits.append((m.start(), v))
+    return hits
+
+
+def _appraisal(up: str) -> tuple[int | None, bool]:
+    values = [v for _, v in _appraisal_hits(up)]
+    return (values[0] if values else None), len(set(values)) > 1
+
+
+def _asset_appraisals(up: str, matriculas: list[str]) -> list[dict[str, Any]]:
+    """Per-asset appraisals when several registry numbers are auctioned, each with its own value.
+
+    Each appraisal is paired with the closest registry number written before it (and after the
+    previous appraisal). Returns ``[]`` unless at least two different registry numbers get
+    their own, different amount.
+    """
+    if len(matriculas) < 2:
+        return []
+    pattern = re.compile(r"\b(\d{3})\s?[-\u2013]\s?(\d{1,7})\b")
+    assets: dict[str, int] = {}
+    last = 0
+    for pos, value in _appraisal_hits(up):
+        found = None
+        for n in pattern.finditer(up, last, pos):
+            key = f"{n[1]}-{int(n[2])}"
+            if key in matriculas:
+                found = key
+        if found and found not in assets:
+            assets[found] = value
+        last = pos
+    if len(assets) < 2 or len(set(assets.values())) < 2:
+        return []
+    return [{"matricula": k, "appraisal": v} for k, v in assets.items()]
 
 
 def _matriculas(up: str) -> list[str]:
@@ -594,17 +626,26 @@ def extract(text: str, published_on: date | None) -> ExtractedNotice:
     elif re.search(r"PRESENCIAL|SEDE\s+DEL\s+JUZGADO|INSTALACIONES\s+DEL", up):
         n.modality = "presencial"
 
+    n.matriculas = _matriculas(up)
     n.appraisal, several = _appraisal(up)
-    if several:
-        n.issues.append("several_appraisal_values")
     n.base_pct, n.base_value = _base(up)
+    n.assets = _asset_appraisals(up, n.matriculas)
+    if n.assets:
+        # Several registry numbers auctioned together, each with its own appraisal: the lot's
+        # appraisal is their sum; a printed base would refer to one asset only, so it is
+        # recomputed from the % and marked estimated.
+        n.appraisal = sum(a["appraisal"] for a in n.assets)
+        n.issues.append("appraisal_is_sum_of_assets")
+        if n.base_pct:
+            n.base_value = None
+    elif several:
+        n.issues.append("several_appraisal_values")
     if n.base_value:
         n.base_value_valuation = "observed"
     elif n.base_pct and n.appraisal:
         n.base_value = round(n.appraisal * n.base_pct / 100)
         n.base_value_valuation = "estimated"
     n.deposit_pct = _deposit(up)
-    n.matriculas = _matriculas(up)
     n.cadastral_code = _cadastral(up)
     n.address_norm, n.vereda, n.municipality = _location(up, text, court_end)
     addr = _best_address(text)

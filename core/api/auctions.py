@@ -67,6 +67,7 @@ def _feature(row: dict[str, Any], lo: int, hi: int) -> dict[str, Any]:
         "published_on": row["published_on"].isoformat() if row["published_on"] else None,
         "issues": details.get("issues") or [],
         "times_published": len(details.get("history") or []),
+        "assets": details.get("assets"),
         "in_band": _band(row, lo, hi),
         "warning": VERIFY_WARNING,
     }

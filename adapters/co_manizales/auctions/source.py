@@ -45,6 +45,7 @@ def to_record(raw: RawNotice, n: ExtractedNotice) -> AuctionRecord:
             "vereda": n.vereda,
             "secuestre_entity": n.secuestre_entity,
             "plaintiff_entity": n.plaintiff_entity,
+            "assets": n.assets or None,
             "issue_page_id": raw.issue.page_id,
             "position_in_issue": raw.position,
             "extractor": "co_manizales.auctions.extract (rule-based v1)",

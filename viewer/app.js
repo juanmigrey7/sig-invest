@@ -452,6 +452,10 @@ function renderAuction(f) {
     ["Modalidad", p.modality === "virtual" ? "Virtual" : (p.modality || "—")],
     ["Publicado", `${p.published_on || "—"}${p.times_published > 1 ? ` · ${p.times_published} avisos` : ""}`],
   ];
+  if (p.assets && p.assets.length) {
+    rows.splice(5, 0, ["Avalúo por bien", p.assets.map((a) =>
+      `${a.matricula}: ${money(a.appraisal)}`).join(" · ") + " (el avalúo de arriba es la suma)"]);
+  }
   const issues = p.issues.length
     ? `<p class="warn small">Datos por revisar: ${esc(p.issues.join(", "))}</p>` : "";
   document.getElementById("auction-body").innerHTML = `

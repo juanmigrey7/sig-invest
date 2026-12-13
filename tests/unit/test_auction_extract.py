@@ -169,3 +169,23 @@ def test_normalize_cadastral_one_letter_types() -> None:
     assert normalize_address("C 66 8A 33", cadastral=True) == "CL 66 8A 33"
     assert normalize_address("D 30 31 22", cadastral=True) == "DG 30 31 22"
     assert normalize_address("C 66 8A 33") is None
+
+
+MULTI_ASSET = """JUZGADO SEGUNDO CIVIL DEL CIRCUITO DE MANIZALES. AVISO DE REMATE. Radicado
+17001310300220190001100. Se fija el veinte (20) de enero de dos mil veintisiete (2027) a las
+nueve de la mañana (9:00 a.m.) para el remate de los inmuebles con folios de matrícula
+inmobiliaria números 100-1111 y 100-2222. Se tendrá como valor de los bienes las siguientes
+sumas: inmueble 100-1111, avalúo $300.000.000; inmueble 100-2222, avalúo $20.000.000. Será
+postura admisible la que cubra el 70% del avalúo, previa consignación del 40%."""
+
+
+def test_multi_asset_appraisals_are_kept_per_asset_and_summed() -> None:
+    n = extract(MULTI_ASSET, date(2026, 12, 13))
+    assert n.assets == [
+        {"matricula": "100-1111", "appraisal": 300_000_000},
+        {"matricula": "100-2222", "appraisal": 20_000_000},
+    ]
+    assert n.appraisal == 320_000_000
+    assert n.base_value == 224_000_000 and n.base_value_valuation == "estimated"
+    assert "appraisal_is_sum_of_assets" in n.issues
+    assert "several_appraisal_values" not in n.issues
