@@ -158,6 +158,13 @@ function renderParcel(feature) {
       Cubre ${fmt(o.overlap_m2)} m² (${fmt(o.overlap_pct, 1)} %) ${tag("estimated")}
     </div>`;
   }
+  const r = p.restrictions;
+  if (r) {
+    html += `<h3>Restricciones (sin doble conteo)</h3><dl>
+      <dt>Área con restricciones (unión)</dt><dd>${fmt(r.union_m2)} m² (${fmt(r.union_pct, 1)} %) ${tag("estimated")}</dd>
+      <dt>Área libre de restricciones poligonales</dt><dd>${fmt(r.free_m2)} m² ${tag("estimated")}</dd>
+    </dl><p class="muted">${esc(r.note)}</p>`;
+  }
   html += "<h3>Riesgo, protección y otras afectaciones</h3>";
   if (!others.length) html += '<p class="muted">Ninguna capa cargada cruza este predio.</p>';
   for (const o of others) {

@@ -100,6 +100,23 @@ _PARCEL = text(
     """
 )
 
+RESTRICTION_THEMES = ("risk", "protection")
+
+_RESTRICTIONS = text(
+    """
+    WITH p AS (SELECT geom, ST_Transform(geom, :srid) AS g FROM sig.parcel WHERE id = :id),
+    u AS (
+      SELECT ST_Union(ST_Intersection(p.g, ST_Transform(z.geom, :srid))) AS g,
+             array_agg(DISTINCT z.layer_key ORDER BY z.layer_key) AS layers
+      FROM p JOIN sig.zoning_rule z
+        ON ST_Dimension(z.geom) = 2 AND ST_Intersects(z.geom, p.geom)
+      WHERE z.theme = ANY(:themes) AND (z.valid_to IS NULL OR z.valid_to >= current_date)
+    )
+    SELECT ST_Area(p.g) AS parcel_m2, COALESCE(ST_Area(u.g), 0) AS union_m2, u.layers
+    FROM p, u
+    """
+)
+
 _OVERLAYS = text(
     """
     WITH p AS (SELECT geom, ST_Transform(geom, :srid) AS g FROM sig.parcel WHERE id = :id)
@@ -176,6 +193,9 @@ def parcel(code: str, market: str | None = None) -> dict[str, Any]:
             raise HTTPException(409, f"{len(ids)} parcels match {code!r}; use the NPN")
         p = dict(conn.execute(_PARCEL, {"id": ids[0]}).one()._mapping)
         rows = [dict(r._mapping) for r in conn.execute(_OVERLAYS, {"id": ids[0], "srid": srid})]
+        restr = conn.execute(
+            _RESTRICTIONS, {"id": ids[0], "srid": srid, "themes": list(RESTRICTION_THEMES)}
+        ).one()
     overlays = _dedupe_lines([o for o in (_overlay(r, p["area_m2"]) for r in rows) if o])
     geometry = p.pop("geometry")
     return {
@@ -188,6 +208,22 @@ def parcel(code: str, market: str | None = None) -> dict[str, Any]:
             "area_m2_valuation": "estimated",
             "area_reported_m2_valuation": "observed",
             "overlays": overlays,
+            "restrictions": {
+                # Union of all overlapping risk/protection polygons, so overlaps count once.
+                "union_m2": round(restr.union_m2, 1),
+                "free_m2": round(restr.parcel_m2 - restr.union_m2, 1),
+                "union_pct": round(100 * restr.union_m2 / restr.parcel_m2, 1)
+                if restr.parcel_m2
+                else None,
+                "themes": list(RESTRICTION_THEMES),
+                "layers": [k for k in (restr.layers or []) if k],
+                "valuation": "estimated",
+                "note": (
+                    "Solo restricciones poligonales cargadas (riesgo y protección). No incluye "
+                    "amenaza por deslizamiento urbana (U-4/U-5, raster), retiros viales ni "
+                    "aislamientos de la norma."
+                ),
+            },
             "warning": (
                 "Información de referencia. Verifique la norma vigente con la Secretaría de "
                 "Planeación y el certificado de tradición antes de decidir."

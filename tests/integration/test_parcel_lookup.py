@@ -152,3 +152,19 @@ def test_geotechnical_area_number_is_reported(client: TestClient) -> None:
     props = _lookup(client, data["parcel"]["npn"])["properties"]
     labels = {o.get("label") for o in props["overlays"]}
     assert "ATG 324" in labels
+
+
+def test_restriction_union_counts_overlaps_once(client: TestClient) -> None:
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    props = _lookup(client, data["parcel"]["npn"])["properties"]
+    r = props["restrictions"]
+    parts = [
+        o["overlap_m2"]
+        for o in props["overlays"]
+        if o["theme"] in ("risk", "protection") and o.get("overlap_m2")
+    ]
+    assert r["union_m2"] < sum(parts)  # overlapping layers are not double-counted
+    assert max(parts) <= r["union_m2"]
+    assert 8_000 < r["union_m2"] < 8_200  # 8,088 m2 on 2026-12-12 data
+    assert abs(r["union_m2"] + r["free_m2"] - props["area_m2"]) < 1
+    assert r["valuation"] == "estimated"
