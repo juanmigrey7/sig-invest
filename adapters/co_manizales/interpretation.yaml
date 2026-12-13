@@ -43,6 +43,10 @@ semaforo:
                    {fact: overlay.protection_non_mitigable.present, exists: true}]}
       color: rojo
       reason: "Parte del lote está marcada como riesgo NO mitigable."
+    - when: {any: [{fact: raster.landslide_hazard.high_pct, gte: 25},
+                   {fact: raster.landslide_risk.high_pct, gte: 25}]}
+      color: amarillo
+      reason: "Una parte importante del lote aparece en amenaza o riesgo ALTO por deslizamiento (muestra estimada, leyenda no verificada)."
     - when: {fact: zoning.norm_code, missing: true}
       color: amarillo
       reason: "No hay norma urbana cargada para este lote (posible suelo rural o fuera de la capa)."
@@ -147,7 +151,31 @@ rules:
   - id: verify_landslide
     list: que_falta_verificar
     lowers_confidence: true
-    text: "Amenaza y riesgo por deslizamiento urbano (planos U-4 y U-5): esas capas solo están publicadas como imagen y todavía no se cruzan con el lote."
+    when: {fact: raster.landslide_hazard.sampled, missing: true}
+    text: "Amenaza y riesgo por deslizamiento urbano (planos U-4 y U-5): todavía no se han consultado para este lote (use el botón de consulta)."
+  - id: verify_landslide_legend
+    list: que_falta_verificar
+    lowers_confidence: true
+    when: {fact: raster.landslide_hazard.sampled, exists: true}
+    text: "Deslizamiento (U-4/U-5): el sistema muestreó {raster.landslide_hazard.n_points} puntos del lote; la equivalencia entre valores del mapa y bajo/medio/alto se dedujo del orden de la leyenda del servidor (NO VERIFICADO). Confirmar con los planos oficiales."
+  - id: landslide_hazard_high
+    list: puntos_en_contra
+    when: {fact: raster.landslide_hazard.high_pct, gte: 10}
+    text: "Amenaza ALTA por deslizamiento (U-4) en cerca del {raster.landslide_hazard.high_pct:.0f} % de los puntos muestreados (estimado; leyenda no verificada)."
+  - id: landslide_risk_high
+    list: puntos_en_contra
+    when: {fact: raster.landslide_risk.high_pct, gte: 10}
+    text: "Riesgo ALTO por deslizamiento (U-5, indicativo) en cerca del {raster.landslide_risk.high_pct:.0f} % de los puntos muestreados (estimado; leyenda no verificada)."
+  - id: landslide_hazard_medium
+    list: puntos_en_contra
+    when: {fact: raster.landslide_hazard.medium_pct, gte: 30}
+    text: "Amenaza MEDIA por deslizamiento (U-4) en cerca del {raster.landslide_hazard.medium_pct:.0f} % de los puntos muestreados (estimado; leyenda no verificada)."
+  - id: landslide_low
+    list: puntos_a_favor
+    when: {all: [{fact: raster.landslide_hazard.sampled, exists: true},
+                 {fact: raster.landslide_hazard.high_pct, missing: true},
+                 {fact: raster.landslide_risk.high_pct, missing: true}]}
+    text: "En la muestra de {raster.landslide_hazard.n_points} puntos no aparece amenaza ni riesgo ALTO por deslizamiento (estimado; leyenda no verificada)."
   - id: verify_pot_changes
     list: que_falta_verificar
     text: "Si hay ajustes o modificaciones del POT en trámite que cambien esta norma (NO VERIFICADO por el sistema)."
@@ -288,6 +316,14 @@ glossary:
       El sistema une todas las capas de riesgo y protección que tocan el lote y cuenta una sola
       vez lo que se superpone. El área libre es el resto del lote. No incluye retiros viales ni
       aislamientos de la norma, ni la amenaza por deslizamiento urbana, que aún no se cruza.
+  - id: deslizamiento
+    term: Amenaza y riesgo por deslizamiento (U-4, U-5)
+    when: {fact: raster.landslide_hazard.sampled, exists: true}
+    text: >
+      Amenaza es la probabilidad de que el terreno se deslice; riesgo combina esa amenaza con lo
+      que podría resultar afectado. Estos planos solo están publicados como imagen, así que el
+      sistema consulta el valor del mapa en una cuadrícula de puntos dentro del lote y calcula
+      qué porcentaje cae en cada clase. Es una muestra (estimado), no una medición del área.
   - id: observado_estimado
     term: Observado / estimado
     when: {fact: parcel.area_m2, exists: true}

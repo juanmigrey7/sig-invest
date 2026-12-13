@@ -124,6 +124,15 @@ def extract_facts(props: dict[str, Any], config: dict[str, Any]) -> dict[str, Fa
         put("restrictions.union_m2", round(r["union_m2"]), "estimated", src)
         put("restrictions.free_m2", round(r["free_m2"]), "estimated", src)
 
+    for sample in props.get("raster_samples") or []:
+        name = sample["layer_key"].split(".")[-1]  # e.g. landslide_hazard
+        src = f"{sample['source_ref']} ({sample['method']})"
+        put(f"raster.{name}.sampled", True, "estimated", src)
+        put(f"raster.{name}.n_points", sample["n_points"], "estimated", src)
+        put(f"raster.{name}.labels_status", sample.get("labels_status"), "estimated", src)
+        for label, pct in (sample.get("distribution") or {}).items():
+            put(f"raster.{name}.{label}_pct", pct, "estimated", src)
+
     for key, names in (config.get("labels_es") or {}).items():
         if key in facts and facts[key].value in names:
             f = facts[key]

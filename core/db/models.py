@@ -300,3 +300,24 @@ class ReviewItemRow(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_by: Mapped[str | None] = mapped_column(Text)
     decision: Mapped[str | None] = mapped_column(Text)
+
+
+class RasterSampleRow(Base):
+    """Cached per-parcel raster sample (migration 0005)."""
+
+    __tablename__ = "raster_sample"
+    __table_args__ = {"schema": SCHEMA}  # noqa: RUF012
+    parcel_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey(f"{SCHEMA}.parcel.id"), primary_key=True
+    )
+    layer_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    market: Mapped[str] = mapped_column(Text)
+    sampled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    n_points: Mapped[int] = mapped_column(Integer)
+    spacing_m: Mapped[float | None] = mapped_column(Float)
+    counts: Mapped[dict[str, Any]] = _jsonb()
+    distribution: Mapped[dict[str, Any]] = _jsonb()
+    labels_status: Mapped[str] = mapped_column(Text)
+    method: Mapped[str] = mapped_column(Text)
+    source_ref: Mapped[str] = mapped_column(Text)
+    valuation: Mapped[str] = mapped_column(Text)

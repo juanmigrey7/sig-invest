@@ -40,8 +40,15 @@ def _parcels():
     return ManizalesParcels()
 
 
+def _rasters():
+    from .rasters import ManizalesRasterSampler
+
+    return ManizalesRasterSampler()
+
+
 def register(reg: Registry) -> None:
     """Register this market's providers in ``reg``."""
     reg.register(MARKET, ProviderKind.MARKET_INFO, "meta", MarketInfo())
     reg.register(MARKET, ProviderKind.ZONING, "pot", _zoning)
     reg.register(MARKET, ProviderKind.PARCEL_SOURCE, "cadastre", _parcels)
+    reg.register(MARKET, ProviderKind.RASTER_SAMPLER, "landslide", _rasters)

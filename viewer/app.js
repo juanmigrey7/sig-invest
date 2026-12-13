@@ -165,6 +165,23 @@ function renderParcel(feature) {
       <dt>Área libre de restricciones poligonales</dt><dd>${fmt(r.free_m2)} m² ${tag("estimated")}</dd>
     </dl><p class="muted">${esc(r.note)}</p>`;
   }
+  html += "<h3>Deslizamiento (planos U-4 y U-5)</h3>";
+  const samples = p.raster_samples || [];
+  if (!samples.length) {
+    html += `<p class="muted">Estos planos solo existen como imagen. Se consultan bajo pedido
+      (unos 20 puntos del lote, ~30 s, una consulta por segundo al servidor municipal).</p>
+      <button type="button" id="btn-raster" class="small">Consultar deslizamiento</button>`;
+  } else {
+    const LV = { low: "Baja", medium: "Media", high: "Alta" };
+    for (const s of samples) {
+      const parts = Object.entries(s.distribution).sort()
+        .map(([k, v]) => `${esc(LV[k] || k)} ${fmt(v)} %`).join(" · ");
+      const name = s.layer_key.endsWith("hazard") ? "Amenaza (U-4)" : "Riesgo indicativo (U-5)";
+      html += `<div class="overlay" style="border-color:rgb(220,38,38)"><b>${name}</b>
+        ${parts || "sin datos"} ${tag("estimated")}<br>
+        <span class="muted">${esc(s.method)} · ${esc(s.labels_status)}</span></div>`;
+    }
+  }
   html += "<h3>Riesgo, protección y otras afectaciones</h3>";
   if (!others.length) html += '<p class="muted">Ninguna capa cargada cruza este predio.</p>';
   for (const o of others) {
@@ -183,6 +200,16 @@ function renderParcel(feature) {
     catastral</a> · consultado ${esc((p.retrieved_at || "").slice(0, 10))}</p>`;
   document.getElementById("info-body").innerHTML = html;
   document.getElementById("info").hidden = false;
+  const btn = document.getElementById("btn-raster");
+  if (btn) {
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      btn.textContent = "Consultando… (~30 s)";
+      const r = await fetch(`/parcels/${encodeURIComponent(p.npn)}/raster-samples`);
+      if (!r.ok) { btn.textContent = "No se pudo consultar"; return; }
+      await showParcel(p.npn, false);
+    });
+  }
 }
 
 async function showParcel(code, fly) {

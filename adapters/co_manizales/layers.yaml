@@ -121,8 +121,13 @@ layers:
     theme: risk
     plan: U-4
     fields: [OBJECTID]
-    ingest: false
-    note: Raster layer (no vector geometry). UNVERIFIED as vector; candidate for /identify per parcel later.
+    ingest: sample          # raster: sampled per parcel on demand via /identify, never bulk
+    canonical: landslide_hazard
+    # Server legend (2026-12-13) lists BAJO, BAJO, MEDIO, ALTO, ALTO without pixel values;
+    # the value -> class mapping below follows legend order and is UNVERIFIED.
+    value_labels: {"1": low, "2": low, "3": medium, "4": high, "5": high}
+    value_labels_status: "UNVERIFIED: inferred from the order of the server legend"
+    note: Raster layer (no vector geometry); identify returns the pixel value per point.
 
   - key: mzl.u.landslide_risk
     service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
@@ -131,8 +136,11 @@ layers:
     theme: risk
     plan: U-5
     fields: [OBJECTID]
-    ingest: false
-    note: Raster layer; same note as U-4.
+    ingest: sample
+    canonical: landslide_risk
+    value_labels: {"1": low, "2": low, "3": medium, "4": high, "5": high}
+    value_labels_status: "UNVERIFIED: inferred from the order of the server legend"
+    note: Raster layer; same sampling and legend caveat as U-4.
 
   - key: mzl.u.road_plan
     service: 20_WEB/2020_consulta_POT_urbano_web_v10_2

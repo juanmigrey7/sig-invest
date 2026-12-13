@@ -20,6 +20,7 @@ class ProviderKind(StrEnum):
     IDENTIFIER_RESOLVER = "identifier_resolver"
     PARCEL_SOURCE = "parcel_source"
     MARKET_INFO = "market_info"
+    RASTER_SAMPLER = "raster_sampler"
     GEOCODER = "geocoder"
     AUCTION_SOURCE = "auction_source"
     LISTING_SOURCE = "listing_source"

@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import text
 
 from core.db.session import get_engine
+from core.geo.raster_sample import cached_samples, sample_parcel
 from core.interfaces import ProviderKind
 from core.interpret import interpret, load_config
 from core.registry import RegistryError, registry
@@ -220,21 +221,58 @@ def parcel_interpretation(code: str, market: str | None = None) -> dict[str, Any
     return {"npn": feature["properties"]["npn"], "market": market, **result}
 
 
+def _jsonable(row: dict[str, Any]) -> dict[str, Any]:
+    return {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in row.items()}
+
+
+def _resolve_parcel_id(conn: Any, market: str, code: str) -> Any:
+    code = code.strip()
+    if not re.fullmatch(r"[0-9A-Za-z\-]{3,40}", code):
+        raise HTTPException(400, "invalid code")
+    ids = [r[0] for r in conn.execute(_FIND_PARCEL, {"m": market, "c": code})]
+    if not ids:
+        raise HTTPException(404, f"no parcel found for {code!r}")
+    if len(ids) > 1:
+        raise HTTPException(409, f"{len(ids)} parcels match {code!r}; use the NPN")
+    return ids[0]
+
+
+@lru_cache(maxsize=8)
+def _raster_sampler(market: str) -> Any:
+    try:
+        return registry.get(market, ProviderKind.RASTER_SAMPLER, "landslide")()
+    except RegistryError as exc:
+        raise HTTPException(404, "this market has no raster sampler") from exc
+
+
+@router.get("/parcels/{code}/raster-samples")
+def parcel_raster_samples(
+    code: str, market: str | None = None, refresh: bool = False
+) -> list[dict[str, Any]]:
+    """Share of the parcel in each class of raster-only layers (e.g. landslide hazard U-4/U-5).
+
+    Sampled on demand (about one server request per grid point, ~20 points) and cached;
+    later calls return the stored result unless ``refresh=true``. Values are estimated.
+    """
+    market = market or default_market()
+    srid = metric_srid(market)
+    with get_engine().begin() as conn:
+        pid = _resolve_parcel_id(conn, market, code)
+        rows = cached_samples(conn, pid)
+        if not rows or refresh:
+            rows = sample_parcel(conn, _raster_sampler(market), pid, market, srid)
+    return [_jsonable(r) for r in rows]
+
+
 @router.get("/parcels/{code}")
 def parcel(code: str, market: str | None = None) -> dict[str, Any]:
     """Parcel by NPN, cadastral code, ficha or matrícula, with zoning and risk overlaps."""
     market = market or default_market()
-    code = code.strip()
-    if not re.fullmatch(r"[0-9A-Za-z\-]{3,40}", code):
-        raise HTTPException(400, "invalid code")
     srid = metric_srid(market)
     with get_engine().connect() as conn:
-        ids = [r[0] for r in conn.execute(_FIND_PARCEL, {"m": market, "c": code})]
-        if not ids:
-            raise HTTPException(404, f"no parcel found for {code!r}")
-        if len(ids) > 1:
-            raise HTTPException(409, f"{len(ids)} parcels match {code!r}; use the NPN")
+        ids = [_resolve_parcel_id(conn, market, code)]
         p = dict(conn.execute(_PARCEL, {"id": ids[0]}).one()._mapping)
+        samples = cached_samples(conn, ids[0])
         rows = [dict(r._mapping) for r in conn.execute(_OVERLAYS, {"id": ids[0], "srid": srid})]
         restr = conn.execute(
             _RESTRICTIONS, {"id": ids[0], "srid": srid, "themes": list(RESTRICTION_THEMES)}
@@ -251,6 +289,7 @@ def parcel(code: str, market: str | None = None) -> dict[str, Any]:
             "area_m2_valuation": "estimated",
             "area_reported_m2_valuation": "observed",
             "overlays": overlays,
+            "raster_samples": [_jsonable(x) for x in samples],
             "restrictions": {
                 # Union of all overlapping risk/protection polygons, so overlaps count once.
                 "union_m2": round(restr.union_m2, 1),

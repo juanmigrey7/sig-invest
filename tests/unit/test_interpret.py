@@ -177,7 +177,36 @@ def test_manizales_config_is_valid_and_consistent() -> None:
             "siguientes_analisis",
         ), rule["id"]
     always = {r["id"] for r in cfg["rules"] if "when" not in r}
-    assert {"verify_norm", "verify_title", "verify_landslide", "verify_pot_changes"} <= always
+    assert {"verify_norm", "verify_title", "verify_pot_changes"} <= always
+    landslide = {r["id"] for r in cfg["rules"] if r["id"].startswith("verify_landslide")}
+    assert landslide == {"verify_landslide", "verify_landslide_legend"}  # one always applies
     text = MZL.read_text(encoding="utf-8").lower()
     for banned in ("índice de construcción es", "altura máxima es", "$", "cop "):
         assert banned not in text  # no invented indices, heights or prices
+
+
+def test_raster_sample_facts_and_rules() -> None:
+    cfg = load_config(MZL)
+    sample = {
+        "layer_key": "mzl.u.landslide_risk",
+        "n_points": 19,
+        "method": "identify",
+        "source_ref": "https://x/MapServer/37",
+        "labels_status": "UNVERIFIED",
+        "distribution": {"low": 30.0, "high": 40.0, "medium": 30.0},
+    }
+    hz = dict(sample, layer_key="mzl.u.landslide_hazard", distribution={"low": 100.0})
+    props = _props(10.0, raster_samples=[hz, sample])
+    facts = extract_facts(props, cfg)
+    assert facts["raster.landslide_risk.high_pct"].value == 40.0
+    assert facts["raster.landslide_risk.high_pct"].valuation == "estimated"
+    r = interpret(props, cfg)
+    ids = {s["id"] for k in ("puntos_en_contra", "que_falta_verificar") for s in r[k]}
+    assert "landslide_risk_high" in ids and "verify_landslide_legend" in ids
+    assert "verify_landslide" not in ids
+    assert r["semaforo"]["color"] == "amarillo"  # 10 % restricted would be verde; override
+
+
+def test_unsampled_landslide_is_an_explicit_gap() -> None:
+    r = interpret(_props(10.0), load_config(MZL))
+    assert "verify_landslide" in {s["id"] for s in r["que_falta_verificar"]}
