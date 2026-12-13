@@ -190,6 +190,7 @@ class PropertyRow(_Traced, Base):
     area_land_m2: Mapped[float | None] = mapped_column(Float)
     price: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(Text)
+    dedup_key: Mapped[str | None] = mapped_column(Text)
     first_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -228,6 +229,9 @@ class AuctionDetailRow(Base):
     share_fraction: Mapped[float | None] = mapped_column(Float)
     notice_url: Mapped[str | None] = mapped_column(Text)
     verification_warning: Mapped[bool] = mapped_column(Boolean)
+    published_on: Mapped[date | None] = mapped_column(Date)
+    details: Mapped[dict[str, Any]] = _jsonb()
+    notice_text_redacted: Mapped[str | None] = mapped_column(Text)
 
 
 class CatalystRow(_Traced, Base):
