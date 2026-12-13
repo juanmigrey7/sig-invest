@@ -56,3 +56,17 @@ Pending
 - GitHub private repo `juanmigrey7/sig-invest`: owner to create it (cannot be created from the assistant's environment) and connect it.
 - Validation case: father's lot in Alto del Perro (Speletia); needs matrícula or cadastral code.
 - Remaining municipal SIG URLs from `/research/VERIFICAR_URLS_POT.md` (3 POT endpoints above now verified from Colombia).
+
+**2026-12-12 — Phase 1 (POT + cadastre + geo API + viewer) delivered on the owner's machine.**
+
+- Harvester `core/harvest/arcgis.py` (≥1 s between requests, cache, retries, stop on 403/429).
+- Canonical schemas v1 (Pydantic + ORM + migration `0003`); migration `0004` adds stored EPSG:3857 geometry for tiles.
+- Ingested: 23 POT layers, ≈121,000 polygons/lines (`docs/SOURCES.md` has per-layer counts); 82,860 urban parcels with non-personal MASORA attributes. Overlay run ≈20 min, parcel run ≈25 min (server-bound).
+- Review queue: 11 unknown vocabulary terms (risk levels, road codes), now mapped in `vocab.yaml`; road codes UNVERIFIED.
+- API: `/layers`, `/parcels/{npn|cadastral code|ficha|matrícula}`, `/geojson/{layer}?bbox=`, `/tiles/{layer}/{z}/{x}/{y}.pbf`. Viewer at `http://localhost:8000/`.
+- Validation lot (NPN 170010101000004300001000000000, matrícula 100-202536 added as manual alias): area 13,003 m² (map) / 13,474 m² (cadastral record); **AN 8 · Desarrollo · AA Usos mixtos (100 %)**; ATG 324 (4,406 m², 33.9 %); hydraulic protection zone (4,701 m², 36.1 %); flood geologic setback (4,790 m², 36.8 %). Integration test `tests/integration/test_parcel_lookup.py` with fixture `tests/fixtures/validation_parcel.json` (public ids + POT geometry only).
+- Tile timings (local): zoning z14 0.03 s; parcels z16 0.2 s, z14 0.5 s; heavy rural landslide layers (53,154 tiny polygons each) only served from z12 (z13 0.8 s, z14 0.1 s).
+- Memory: API ≈ 86 MB working set; PostgreSQL main backend ≈ 0.8 GB working set (mostly the 960 MB shared buffer); 5.2 GB free of 15.3 GB with everything running. DB `zoning_rule` ≈ 190 MB.
+- `scripts/check.py`: ruff + format + **47 tests passed**.
+
+Known gaps / next: urban landslide rasters (U-4/U-5) not queryable yet; road-plan legend; frontage estimate from road centrelines is unreliable (±50 m) and is not shown in the UI; basemap is online OpenFreeMap (self-hosted PMTiles later); lot-combination analysis for the validation lot pending owner's neighbour parcel id.

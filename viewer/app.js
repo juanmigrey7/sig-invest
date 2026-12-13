@@ -59,8 +59,9 @@ function colorFor(layer, props) {
 
 function deckLayers() {
   const out = [];
-  const ordered = [...state.layers].sort(
-    (a, b) => THEME_ORDER.indexOf(a.theme) - THEME_ORDER.indexOf(b.theme));
+  // Draw order: overlays first, parcel outlines on top so they stay visible and clickable.
+  const rank = (l) => (l.key === "parcels" ? 99 : THEME_ORDER.indexOf(l.theme));
+  const ordered = [...state.layers].sort((a, b) => rank(a) - rank(b));
   for (const layer of ordered) {
     if (!state.visible.has(layer.key) || !layer.loaded) continue;
     const isParcels = layer.key === "parcels";
@@ -69,7 +70,7 @@ function deckLayers() {
     out.push(new deck.MVTLayer({
       id: `mvt-${layer.key}`,
       data: `/tiles/${layer.key}/{z}/{x}/{y}.pbf`,
-      minZoom: isParcels ? 14 : 0,
+      minZoom: isParcels ? 14 : (layer.loaded > 5000 ? 12 : 0),
       maxZoom: 16,
       binary: false,
       pickable: true,
@@ -163,9 +164,9 @@ function renderParcel(feature) {
     const color = THEME_COLOR[o.theme] || [120, 120, 120];
     const amount = o.overlap_m2 != null
       ? `Cruza ${fmt(o.overlap_m2)} m² (${fmt(o.overlap_pct, 1)} %) ${tag("estimated")}`
-      : `A ${fmt(o.distance_m)} m ${tag("estimated")}`;
+      : `Tramo más cercano a ${fmt(o.distance_m)} m ${tag("estimated")}`;
     html += `<div class="overlay" style="border-color:rgb(${color.join(",")})">
-      <b>${esc(o.title)}</b>
+      <b>${esc(o.title)}${o.label ? ` · ${esc(o.label)}` : ""}</b>
       ${esc(THEME_LABEL[o.theme] || o.theme)}${o.plan_code ? ` · plano ${esc(o.plan_code)}` : ""}
       ${o.local_class ? ` · ${esc(o.local_class)}` : ""}<br>${amount}
     </div>`;
@@ -211,7 +212,7 @@ function renderLayerList() {
                ${state.visible.has(l.key) ? "checked" : ""}>
         <span class="swatch" style="background:rgb(${c.join(",")})"></span>
         <label for="l-${esc(l.key)}">${esc(l.title)}${l.plan_code ? ` <span class="count">${esc(l.plan_code)}</span>` : ""}</label>
-        <span class="count">${fmt(l.loaded)}</span>
+        <span class="count" title="${l.loaded > 5000 || l.key === "parcels" ? "visible al acercarse" : ""}">${fmt(l.loaded)}${l.loaded > 5000 || l.key === "parcels" ? " 🔍" : ""}</span>
       </div>`;
     }
   }

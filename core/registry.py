@@ -36,6 +36,10 @@ class Registry:
         self._providers[key] = provider
         logger.debug("registered provider market=%s kind=%s name=%s", *key)
 
+    def unregister(self, market: str, kind: ProviderKind, name: str) -> None:
+        """Remove one provider if present (used by tests and adapter reloads)."""
+        self._providers.pop((market, ProviderKind(kind), name), None)
+
     def get(self, market: str, kind: ProviderKind, name: str) -> Any:
         """Return one provider or raise :class:`RegistryError`."""
         try:

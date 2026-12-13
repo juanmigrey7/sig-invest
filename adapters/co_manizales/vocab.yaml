@@ -35,6 +35,20 @@ layer_class:
   AMENAZA ALTA POR INUNDACION: flood_hazard_high
   AMENAZA MEDIA POR INUNDACION: flood_hazard_medium
 
-# class_field values of risk / road layers (filled from live distinct values)
-risk_level: {}
-road_type: {}
+# class_field values of risk layers (values found in the ingested data, 2026-12-12)
+risk_level:
+  ALTA: high
+  MEDIA: medium
+  BAJA: low
+  MITIGABLE CON OBRAS: mitigable_with_works
+  NO MITIGABLE: non_mitigable
+  SP-NO MITIGABLE: protection_non_mitigable
+
+# TIPOVIAPOT of U-13 is a numeric code 0-4. Its legend is not published with the layer:
+# meaning UNVERIFIED (to check against the U-13 map legend / Acuerdo 0958 road chapter).
+road_type:
+  "0": pot_road_code_0
+  "1": pot_road_code_1
+  "2": pot_road_code_2
+  "3": pot_road_code_3
+  "4": pot_road_code_4

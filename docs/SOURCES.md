@@ -25,3 +25,40 @@ Evidence: research reports in project files `/research/R1..R4` (2026-12-09). "Ve
 | dane_ipvn / icoced / elic | DANE indices | dane.gov.co | XLSX download | High | Low | DANE terms UNVERIFIED | Low | verified | — |
 | igac_tx | IGAC registry transactions 2015–2023 | https://www.datos.gov.co/…/7y2j-43cv | Socrata | Medium | Low | UNVERIFIED | Low | Manizales rows UNVERIFIED | — |
 | coordenada_urbana | Camacol Coordenada Urbana / Analítika | — | Excel file-drop (stub) | — | — | paid | — | stub only | last phase |
+
+## Manizales municipal ArcGIS layer catalogue (ingested 2026-12-12)
+
+Root: https://sig.manizales.gov.co/wadmzl/rest/services (ArcGIS Server 11.4, maxRecordCount 2000, slow: ~1-60 s per query). Route: polite sequential REST queries with outSR=4326, explicit non-personal field allow-lists (`adapters/co_manizales/layers.yaml`), local cache in `data/raw/arcgis`. Owner fields exist upstream and are never requested. Regenerate with `python scripts/layer_report.py`.
+
+| key | title | plan | layer URL | geometry | records | loaded | retrieved (COT) |
+|---|---|---|---|---|---|---|---|
+| `mzl.r.municipal_boundary` | Límite municipal | G-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/26 | Polygon | 1 | 1 | 2026-12-12 18:42 |
+| `mzl.u.perimeter` | Perímetro urbano | U-2 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/5 | Polygon | 3 | 3 | 2026-12-12 18:41 |
+| `mzl.r.expansion_aurora` | Sector La Aurora (plan parcial, Decreto 0289 de 2015) | G-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/31 | Polygon | 1 | 1 | 2026-12-12 18:42 |
+| `mzl.r.expansion_km41` | Suelo de expansión Km 41 | G-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/30 | Polygon | 1 | 1 | 2026-12-12 18:42 |
+| `mzl.r.expansion_occidental` | Suelo de expansión occidental (La Palma) | G-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/32 | Polygon | 1 | 1 | 2026-12-12 18:42 |
+| `mzl.r.expansion_rosario` | Suelo de expansión El Rosario | G-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/33 | Polygon | 1 | 1 | 2026-12-12 18:42 |
+| `mzl.r.suburban` | Suelo suburbano propuesto | G-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/35 | Polygon | 2 | 2 | 2026-12-12 18:42 |
+| `mzl.r.suburban_centralities` | Centralidades suburbanas La Manuela y Tres Puertas | G-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/34 | Polygon | 2 | 2 | 2026-12-12 18:42 |
+| `mzl.r.stream_protection_30m` | Faja mínima de protección de corrientes (30 m) | R-2 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/64 | Polygon | 8497 | 8497 | 2026-12-12 18:48 |
+| `mzl.u.hydraulic_protection` | Zona de protección hidráulica (zonas) | U-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/20 | Polygon | 123 | 123 | 2026-12-12 18:41 |
+| `mzl.u.hydraulic_protection_buffer` | Zona de protección hidráulica (franjas) | U-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/19 | Polygon | 123 | 123 | 2026-12-12 18:42 |
+| `mzl.r.flood_high` | Amenaza alta por inundación rural | R-14 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/137 | Polygon | 4 | 4 | 2026-12-12 19:01 |
+| `mzl.r.flood_medium` | Amenaza media por inundación rural | R-14 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/138 | Polygon | 12 | 12 | 2026-12-12 19:01 |
+| `mzl.r.landslide_risk` | Riesgo por deslizamiento rural (indicativo) | R-12 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/126 | Polygon | 53154 | 53154 | 2026-12-12 18:56 |
+| `mzl.r.landslide_susceptibility` | Susceptibilidad por deslizamiento rural | R-9 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/114 | Polygon | 53154 | 53154 | 2026-12-12 19:00 |
+| `mzl.r.rosario_landslide_hazard` | Amenaza por deslizamiento – suelo de expansión El Rosario | U4-A | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_rural_web_v10_2/MapServer/160 | Polygon | 8 | 8 | 2026-12-12 19:01 |
+| `mzl.u.atg` | Áreas con tratamiento geotécnico (ATG) | D-1 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/15 | Polygon | 959 | 959 | 2026-12-12 18:41 |
+| `mzl.u.flood_geologic_setback` | Inundación – retiro geológico (afectación factible) | U-8 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/54 | Polygon | 111 | 111 | 2026-12-12 18:42 |
+| `mzl.u.flood_hydrologic_setback` | Inundación – retiro hidrológico TR100 (área virtualmente afectada) | U-8 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/53 | Polygon | 16 | 16 | 2026-12-12 18:42 |
+| `mzl.u.landslide_hazard` | Amenaza por deslizamiento urbano (raster) | U-4 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/36 |  |  | catalogued only |  |
+| `mzl.u.landslide_risk` | Riesgo por deslizamiento urbano indicativo (raster) | U-5 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/37 |  |  | catalogued only |  |
+| `mzl.u.risk_treatment_adjustments` | Ajustes tratamientos de zonas de alto riesgo (estudios detallados) | U-6 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/39 | Polygon | 364 | 364 | 2026-12-12 18:42 |
+| `mzl.u.road_plan` | Red vial arterial urbana | U-13 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/88 | Polyline | 3607 | 3607 | 2026-12-12 18:42 |
+| `mzl.u.value_capture_areas` | Participación en plusvalía – áreas para desarrollo | U-33-A | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/198 | Polygon | 15 | 15 | 2026-12-12 18:42 |
+| `mzl.u.zoning` | Áreas de actividad, ámbito normativo y tratamiento | U-28 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/190 | Polygon | 313 | 313 | 2026-12-12 18:41 |
+| `mzl.u.zoning_u29` | Ámbitos normativos (duplicate of U-28 polygons) | U-29 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/192 |  |  | catalogued only |  |
+| `mzl.u.zoning_u30` | Tratamientos urbanísticos (duplicate of U-28 polygons) | U-30 | https://sig.manizales.gov.co/wadmzl/rest/services/20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/194 |  |  | catalogued only |  |
+| `parcels` | Límite predial urbano + tabla MASORA | — | 2022_WEB | Polygon | | 82860 | 2026-12-12 19:03 |
+
+Notes: U-4/U-5 urban landslide hazard/risk are rasters (UNVERIFIED as vectors). `TIPOVIAPOT` codes 0-4 of U-13 have no published legend (UNVERIFIED). 83,133 parcel features upstream -> 82,860 unique NPNs stored (33 without NPN/geometry skipped; duplicate-NPN pieces upserted). Matrícula is not published per parcel; it is attached manually as an alias.

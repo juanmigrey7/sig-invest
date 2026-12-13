@@ -31,6 +31,7 @@ def test_no_personal_columns(database_url: str) -> None:
 def test_geometry_indexes_and_srid(database_url: str) -> None:
     sql = text(
         "SELECT f_table_name, srid FROM geometry_columns WHERE f_table_schema = 'sig' "
+        "AND f_geometry_column <> 'geom_3857' "
         "ORDER BY f_table_name"
     )
     with create_engine(database_url).connect() as conn:
@@ -45,6 +46,7 @@ def test_geometry_indexes_and_srid(database_url: str) -> None:
         }
     assert rows == {"catalyst": 4326, "parcel": 4326, "property": 4326, "zoning_rule": 4326}
     assert {"parcel_geom_gist", "zoning_rule_geom_gist"} <= idx
+    assert {"parcel_geom3857_gist", "zoning_rule_geom3857_gist"} <= idx
 
 
 def test_auction_verification_warning_cannot_be_false(database_url: str) -> None:

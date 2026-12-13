@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response
@@ -17,6 +18,8 @@ router = APIRouter()
 
 MAX_GEOJSON_FEATURES = 5000
 PARCEL_MIN_ZOOM = 14
+HEAVY_LAYER_FEATURES = 5000  # layers above this are only tiled from HEAVY_MIN_ZOOM
+HEAVY_MIN_ZOOM = 12
 _BBOX = re.compile(r"^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){3}$")
 _LAYER_KEY = re.compile(r"^[a-z0-9_.]+$")
 
@@ -130,12 +133,31 @@ def _overlay(row: dict[str, Any], parcel_area: float | None) -> dict[str, Any] |
         row["distance_m"] = round(distance, 1)
     if attrs.get("treatment_local"):
         row["treatment_local"] = attrs["treatment_local"]
-    row["observed_fields"] = sorted(k for k in attrs if k != "src_objectid")
+    # Allow-listed (non-personal) source attributes, as published by the source.
+    row["source_attributes"] = {
+        k: v for k, v in attrs.items() if k != "src_objectid" and v not in (None, "", 0)
+    }
+    if attrs.get("No_ATG"):
+        row["label"] = f"ATG {attrs['No_ATG']}"
     row["values"] = {
         "class": "observed",
         "overlap_m2": "estimated",  # computed by us in the metric CRS
     }
     return row
+
+
+def _dedupe_lines(overlays: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep only the nearest segment per (layer, class) for line layers such as the road plan."""
+    out: list[dict[str, Any]] = []
+    nearest: dict[tuple[str, str | None], dict[str, Any]] = {}
+    for o in overlays:
+        if "distance_m" not in o:
+            out.append(o)
+            continue
+        key = (o["layer_key"], o.get("local_class"))
+        if key not in nearest or o["distance_m"] < nearest[key]["distance_m"]:
+            nearest[key] = o
+    return out + sorted(nearest.values(), key=lambda o: o["distance_m"])
 
 
 @router.get("/parcels/{code}")
@@ -154,7 +176,7 @@ def parcel(code: str, market: str | None = None) -> dict[str, Any]:
             raise HTTPException(409, f"{len(ids)} parcels match {code!r}; use the NPN")
         p = dict(conn.execute(_PARCEL, {"id": ids[0]}).one()._mapping)
         rows = [dict(r._mapping) for r in conn.execute(_OVERLAYS, {"id": ids[0], "srid": srid})]
-    overlays = [o for o in (_overlay(r, p["area_m2"]) for r in rows) if o]
+    overlays = _dedupe_lines([o for o in (_overlay(r, p["area_m2"]) for r in rows) if o])
     geometry = p.pop("geometry")
     return {
         "type": "Feature",
@@ -228,24 +250,35 @@ _TILE_SQL = {
     "parcels": """
         SELECT ST_AsMVT(t, 'parcels', 4096, 'geom') FROM (
           SELECT npn, round(area_m2::numeric, 0) AS area_m2,
-                 ST_AsMVTGeom(ST_Transform(geom, 3857), ST_TileEnvelope(:z, :x, :y), 4096, 64, true)
-                 AS geom
+                 ST_AsMVTGeom(geom_3857, ST_TileEnvelope(:z, :x, :y), 4096, 64, true) AS geom
           FROM sig.parcel
-          WHERE market = :m AND geom && ST_Transform(ST_TileEnvelope(:z, :x, :y), 4326)
+          WHERE market = :m AND geom_3857 && ST_TileEnvelope(:z, :x, :y)
         ) t WHERE geom IS NOT NULL
     """,
     "overlay": """
         SELECT ST_AsMVT(t, :k, 4096, 'geom') FROM (
           SELECT src_objectid AS id, theme, local_class, canonical_class, treatment, norm_code,
                  sub_norm_code,
-                 ST_AsMVTGeom(ST_Transform(ST_SimplifyPreserveTopology(geom, :tol), 3857),
+                 ST_AsMVTGeom(ST_Simplify(geom_3857, :tol, true),
                               ST_TileEnvelope(:z, :x, :y), 4096, 64, true) AS geom
           FROM sig.zoning_rule
           WHERE market = :m AND layer_key = :k
-            AND geom && ST_Transform(ST_TileEnvelope(:z, :x, :y), 4326)
+            AND geom_3857 && ST_TileEnvelope(:z, :x, :y)
+            AND (:z >= 15 OR ST_Dimension(geom) < 2 OR area_m2 IS NULL OR area_m2 > :min_area)
         ) t WHERE geom IS NOT NULL
     """,
 }
+
+WORLD_M = 40075016.686
+
+
+@lru_cache(maxsize=256)
+def _layer_size(market: str, layer: str) -> int:
+    with get_engine().connect() as conn:
+        return conn.execute(
+            text("SELECT count(*) FROM sig.zoning_rule WHERE market = :m AND layer_key = :k"),
+            {"m": market, "k": layer},
+        ).scalar_one()
 
 
 @router.get("/tiles/{layer}/{z}/{x}/{y}.pbf")
@@ -254,14 +287,25 @@ def tile(layer: str, z: int, x: int, y: int, market: str | None = None) -> Respo
     market = market or default_market()
     if not _LAYER_KEY.match(layer) or not (0 <= z <= 22):
         raise HTTPException(400, "invalid tile request")
-    if layer == "parcels" and z < PARCEL_MIN_ZOOM:
+    if (layer == "parcels" and z < PARCEL_MIN_ZOOM) or (
+        layer != "parcels"
+        and z < HEAVY_MIN_ZOOM
+        and _layer_size(market, layer) > HEAVY_LAYER_FEATURES
+    ):
         return Response(b"", media_type="application/vnd.mapbox-vector-tile")
     sql = _TILE_SQL["parcels" if layer == "parcels" else "overlay"]
-    tol = 0.0 if z >= 16 else 360.0 / (2**z) / 4096  # ~1 tile pixel in degrees
+    pixel_m = WORLD_M / (2**z) / 4096  # size of one tile pixel in metres
+    params = {
+        "z": z,
+        "x": x,
+        "y": y,
+        "m": market,
+        "k": layer,
+        "tol": 0.0 if z >= 16 else pixel_m,
+        "min_area": (pixel_m * 2) ** 2,  # drop polygons smaller than ~2x2 pixels
+    }
     with get_engine().connect() as conn:
-        data = conn.execute(
-            text(sql), {"z": z, "x": x, "y": y, "m": market, "k": layer, "tol": tol}
-        ).scalar_one()
+        data = conn.execute(text(sql), params).scalar_one()
     return Response(
         bytes(data or b""),
         media_type="application/vnd.mapbox-vector-tile",
