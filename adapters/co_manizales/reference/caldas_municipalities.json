@@ -1,0 +1,169 @@
+{
+ "source": "DANE DIVIPOLA via datos.gov.co dataset gdxc-w37w (municipal seat point)",
+ "url": "https://www.datos.gov.co/resource/gdxc-w37w.json?cod_dpto=17",
+ "retrieved_at": "2026-12-13T02:07:58+00:00",
+ "municipalities": {
+  "MANIZALES": {
+   "divipola": "17001",
+   "name": "MANIZALES",
+   "lon": -75.491025,
+   "lat": 5.057657
+  },
+  "AGUADAS": {
+   "divipola": "17013",
+   "name": "AGUADAS",
+   "lon": -75.45487,
+   "lat": 5.610244
+  },
+  "ANSERMA": {
+   "divipola": "17042",
+   "name": "ANSERMA",
+   "lon": -75.784343,
+   "lat": 5.236471
+  },
+  "ARANZAZU": {
+   "divipola": "17050",
+   "name": "ARANZAZU",
+   "lon": -75.49129,
+   "lat": 5.271195
+  },
+  "BELALCAZAR": {
+   "divipola": "17088",
+   "name": "BELALCÁZAR",
+   "lon": -75.811918,
+   "lat": 4.993785
+  },
+  "CHINCHINA": {
+   "divipola": "17174",
+   "name": "CHINCHINÁ",
+   "lon": -75.607529,
+   "lat": 4.985227
+  },
+  "FILADELFIA": {
+   "divipola": "17272",
+   "name": "FILADELFIA",
+   "lon": -75.562474,
+   "lat": 5.297091
+  },
+  "LA DORADA": {
+   "divipola": "17380",
+   "name": "LA DORADA",
+   "lon": -74.668819,
+   "lat": 5.460834
+  },
+  "LA MERCED": {
+   "divipola": "17388",
+   "name": "LA MERCED",
+   "lon": -75.546486,
+   "lat": 5.39647
+  },
+  "MANZANARES": {
+   "divipola": "17433",
+   "name": "MANZANARES",
+   "lon": -75.152829,
+   "lat": 5.255699
+  },
+  "MARMATO": {
+   "divipola": "17442",
+   "name": "MARMATO",
+   "lon": -75.600049,
+   "lat": 5.47422
+  },
+  "MARQUETALIA": {
+   "divipola": "17444",
+   "name": "MARQUETALIA",
+   "lon": -75.053097,
+   "lat": 5.297525
+  },
+  "MARULANDA": {
+   "divipola": "17446",
+   "name": "MARULANDA",
+   "lon": -75.259721,
+   "lat": 5.284304
+  },
+  "NEIRA": {
+   "divipola": "17486",
+   "name": "NEIRA",
+   "lon": -75.520006,
+   "lat": 5.166895
+  },
+  "NORCASIA": {
+   "divipola": "17495",
+   "name": "NORCASIA",
+   "lon": -74.889543,
+   "lat": 5.574796
+  },
+  "PACORA": {
+   "divipola": "17513",
+   "name": "PÁCORA",
+   "lon": -75.459621,
+   "lat": 5.527172
+  },
+  "PALESTINA": {
+   "divipola": "17524",
+   "name": "PALESTINA",
+   "lon": -75.624577,
+   "lat": 5.017879
+  },
+  "PENSILVANIA": {
+   "divipola": "17541",
+   "name": "PENSILVANIA",
+   "lon": -75.160299,
+   "lat": 5.383281
+  },
+  "RIOSUCIO": {
+   "divipola": "17614",
+   "name": "RIOSUCIO",
+   "lon": -75.702104,
+   "lat": 5.423673
+  },
+  "RISARALDA": {
+   "divipola": "17616",
+   "name": "RISARALDA",
+   "lon": -75.76722,
+   "lat": 5.164509
+  },
+  "SALAMINA": {
+   "divipola": "17653",
+   "name": "SALAMINA",
+   "lon": -75.487223,
+   "lat": 5.403025
+  },
+  "SAMANA": {
+   "divipola": "17662",
+   "name": "SAMANÁ",
+   "lon": -74.992263,
+   "lat": 5.41308
+  },
+  "SAN JOSE": {
+   "divipola": "17665",
+   "name": "SAN JOSÉ",
+   "lon": -75.792063,
+   "lat": 5.08231
+  },
+  "SUPIA": {
+   "divipola": "17777",
+   "name": "SUPÍA",
+   "lon": -75.64966,
+   "lat": 5.446843
+  },
+  "VICTORIA": {
+   "divipola": "17867",
+   "name": "VICTORIA",
+   "lon": -74.911239,
+   "lat": 5.317437
+  },
+  "VILLAMARIA": {
+   "divipola": "17873",
+   "name": "VILLAMARÍA",
+   "lon": -75.502487,
+   "lat": 5.038925
+  },
+  "VITERBO": {
+   "divipola": "17877",
+   "name": "VITERBO",
+   "lon": -75.87061,
+   "lat": 5.062664
+  }
+ }
+}

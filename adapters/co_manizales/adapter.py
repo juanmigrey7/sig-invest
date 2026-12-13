@@ -46,9 +46,23 @@ def _rasters():
     return ManizalesRasterSampler()
 
 
+def _auctions():
+    from .auctions.source import LaPatriaAuctionSource
+
+    return LaPatriaAuctionSource()
+
+
+def _auction_locator():
+    from .auctions.locate import ManizalesAuctionLocator
+
+    return ManizalesAuctionLocator()
+
+
 def register(reg: Registry) -> None:
     """Register this market's providers in ``reg``."""
     reg.register(MARKET, ProviderKind.MARKET_INFO, "meta", MarketInfo())
     reg.register(MARKET, ProviderKind.ZONING, "pot", _zoning)
     reg.register(MARKET, ProviderKind.PARCEL_SOURCE, "cadastre", _parcels)
     reg.register(MARKET, ProviderKind.RASTER_SAMPLER, "landslide", _rasters)
+    reg.register(MARKET, ProviderKind.AUCTION_SOURCE, "la_patria", _auctions)
+    reg.register(MARKET, ProviderKind.GEOCODER, "auction_locator", _auction_locator)
