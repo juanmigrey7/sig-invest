@@ -1,0 +1,296 @@
+# Parcel interpretation rules and Spanish texts for Manizales (evaluated by core/interpret).
+#
+# Facts available (see core/interpret/engine.py::extract_facts):
+#   parcel.area_m2 (estimated) · parcel.area_reported_m2 · parcel.area_record_m2 ·
+#   parcel.built_area_m2 · parcel.area_diff_pct
+#   zoning.norm_code · zoning.sub_norm_code · zoning.treatment · zoning.canonical_class ·
+#   zoning.local_class · zoning.pct · zoning.count · zoning.others
+#   overlay.<canonical_class>.present|m2|pct|labels|distance_m
+#   line.<theme>.distance_m · restrictions.pct|union_m2|free_m2
+# Conditions: {fact, eq|ne|in|gte|gt|lte|lt|exists|missing}, combined with all: / any:.
+# Texts use {fact.name} or {fact.name:,.0f}; a rule whose text needs a missing fact is skipped.
+# Never put building indices, heights or prices here unless they come from a loaded fact.
+
+version: 1
+
+# Parcel attribute names (adapter-specific) exposed as generic facts.
+parcel_attributes:
+  area_record_m2: area_lote_privada_m2
+  built_area_m2: area_construida_m2
+
+disclaimer: >
+  Interpretación automática por reglas, a partir de capas públicas del SIG de la Alcaldía de
+  Manizales y del catastro. Es información de referencia: no es un concepto de norma, ni un
+  avalúo, ni un estudio técnico o jurídico. Antes de cualquier decisión verifique la norma
+  vigente con la Secretaría de Planeación o una curaduría y el certificado de tradición.
+
+# Semáforo by share of the lot covered by polygon restrictions (union, overlaps counted once).
+semaforo:
+  fact: restrictions.pct
+  bands:            # first band whose "below" is greater than the value wins
+    - {below: 20, color: verde}
+    - {below: 50, color: amarillo}
+    - {below: 100.01, color: rojo}
+  reasons:
+    verde: "Solo el {restrictions.pct:.0f} % del lote tiene restricciones de riesgo o protección cargadas (umbral verde: menos de 20 %)."
+    amarillo: "El {restrictions.pct:.0f} % del lote tiene restricciones de riesgo o protección (umbral amarillo: 20 % a 50 %)."
+    rojo: "El {restrictions.pct:.0f} % del lote tiene restricciones de riesgo o protección (umbral rojo: 50 % o más)."
+  missing:
+    color: amarillo
+    reason: "No se pudo calcular el área restringida del lote."
+  overrides:        # can only make the colour worse, never better
+    - when: {any: [{fact: overlay.non_mitigable.present, exists: true},
+                   {fact: overlay.protection_non_mitigable.present, exists: true}]}
+      color: rojo
+      reason: "Parte del lote está marcada como riesgo NO mitigable."
+    - when: {fact: zoning.norm_code, missing: true}
+      color: amarillo
+      reason: "No hay norma urbana cargada para este lote (posible suelo rural o fuera de la capa)."
+
+headline:
+  verde: "Lote en {zoning.norm_code} · {zoning.treatment_es} · {zoning.canonical_class_es}; las restricciones cargadas son menores ({restrictions.pct:.0f} % del lote)."
+  amarillo: "Lote en {zoning.norm_code} · {zoning.treatment_es} · {zoning.canonical_class_es}; el {restrictions.pct:.0f} % tiene restricciones de riesgo o protección que reducen el área útil."
+  rojo: "Lote en {zoning.norm_code} · {zoning.treatment_es} · {zoning.canonical_class_es}, pero el {restrictions.pct:.0f} % tiene restricciones de riesgo o protección: quedan unos {restrictions.free_m2:,} m² sin esas restricciones."
+  fallback: "No hay datos suficientes para resumir este lote."
+
+# Spanish labels for canonical values, exposed as <fact>_es.
+labels_es:
+  zoning.treatment:
+    development: Desarrollo
+    consolidation: Consolidación
+    conservation: Conservación
+    integral_upgrading: Mejoramiento integral
+    renewal_reactivation: Renovación (reactivación)
+    renewal_redevelopment: Renovación (redesarrollo)
+  zoning.canonical_class:
+    mixed_use: Usos mixtos
+    residential: Residencial
+    industrial: Industrial
+    structuring_axis: Eje estructurante
+
+rules:
+  # ------------------------------------------------------------------ a favor
+  - id: treatment_development
+    list: puntos_a_favor
+    when: {fact: zoning.treatment, eq: development}
+    text: "Tratamiento de Desarrollo: es suelo urbano que la norma destina a ser urbanizado."
+  - id: activity_mixed_use
+    list: puntos_a_favor
+    when: {fact: zoning.canonical_class, eq: mixed_use}
+    text: "Área de actividad de usos mixtos: permite combinar vivienda con comercio y servicios (según la tabla de usos del POT)."
+  - id: inside_urban_perimeter
+    list: puntos_a_favor
+    when: {fact: overlay.urban_perimeter.present, exists: true}
+    text: "Está dentro del perímetro urbano."
+  - id: large_free_area
+    list: puntos_a_favor
+    when: {fact: restrictions.free_m2, gte: 2000}
+    text: "Quedan unos {restrictions.free_m2:,} m² sin restricciones poligonales cargadas, un área grande para un proyecto."
+  - id: low_restriction
+    list: puntos_a_favor
+    when: {fact: restrictions.pct, lt: 20}
+    text: "Las restricciones de riesgo o protección cargadas cubren poco ({restrictions.pct:.0f} %)."
+  - id: road_nearby
+    list: puntos_a_favor
+    when: {fact: line.road_plan.distance_m, lte: 30}
+    text: "Hay un eje del plan vial a unos {line.road_plan.distance_m} m del lote (acceso vial cercano)."
+
+  # ------------------------------------------------------------------ en contra
+  - id: restriction_high
+    list: puntos_en_contra
+    when: {fact: restrictions.pct, gte: 50}
+    text: "El {restrictions.pct:.0f} % del lote ({restrictions.union_m2:,} m²) está bajo alguna restricción de riesgo o protección; el área sin esas restricciones es de unos {restrictions.free_m2:,} m²."
+  - id: restriction_medium
+    list: puntos_en_contra
+    when: {all: [{fact: restrictions.pct, gte: 20}, {fact: restrictions.pct, lt: 50}]}
+    text: "El {restrictions.pct:.0f} % del lote ({restrictions.union_m2:,} m²) está bajo alguna restricción de riesgo o protección."
+  - id: atg
+    list: puntos_en_contra
+    when: {fact: overlay.geotechnical_treatment_area.present, exists: true}
+    text: "Área con tratamiento geotécnico ({overlay.geotechnical_treatment_area.labels}) en unos {overlay.geotechnical_treatment_area.m2:,} m² ({overlay.geotechnical_treatment_area.pct:.0f} %)."
+  - id: hydraulic_protection
+    list: puntos_en_contra
+    when: {fact: overlay.hydraulic_protection_zone.present, exists: true}
+    text: "Zona de protección hidráulica en unos {overlay.hydraulic_protection_zone.m2:,} m² ({overlay.hydraulic_protection_zone.pct:.0f} %)."
+  - id: flood_geologic
+    list: puntos_en_contra
+    when: {fact: overlay.flood_geologic_setback.present, exists: true}
+    text: "Retiro por amenaza de inundación (geológico) en unos {overlay.flood_geologic_setback.m2:,} m² ({overlay.flood_geologic_setback.pct:.0f} %)."
+  - id: flood_hydrologic
+    list: puntos_en_contra
+    when: {fact: overlay.flood_hydrologic_setback.present, exists: true}
+    text: "Retiro por amenaza de inundación (hidrológico) en unos {overlay.flood_hydrologic_setback.m2:,} m² ({overlay.flood_hydrologic_setback.pct:.0f} %)."
+  - id: non_mitigable
+    list: puntos_en_contra
+    when: {fact: overlay.non_mitigable.present, exists: true}
+    text: "Hay una zona de riesgo NO mitigable en unos {overlay.non_mitigable.m2:,} m²."
+  - id: mitigable_works
+    list: puntos_en_contra
+    when: {fact: overlay.mitigable_with_works.present, exists: true}
+    text: "Hay una zona de riesgo mitigable con obras en unos {overlay.mitigable_with_works.m2:,} m²: construir exige esas obras."
+  - id: value_capture
+    list: puntos_en_contra
+    when: {fact: overlay.value_capture_area.present, exists: true}
+    text: "Está en un área con participación en plusvalía: un cambio de norma o una licencia pueden generar ese cobro."
+  - id: several_ambits
+    list: puntos_en_contra
+    when: {fact: zoning.count, gte: 2}
+    text: "El lote cae en más de un ámbito normativo ({zoning.norm_code} y {zoning.others}); la norma aplicable a cada parte debe confirmarse."
+
+  # ------------------------------------------------------------------ qué falta verificar
+  - id: verify_norm
+    list: que_falta_verificar
+    text: "Norma vigente del lote: pedir concepto de norma urbana o de uso del suelo a la Secretaría de Planeación o a una curaduría."
+  - id: verify_title
+    list: que_falta_verificar
+    text: "Certificado de tradición y libertad: titularidad, gravámenes, afectaciones y área registrada."
+  - id: verify_landslide
+    list: que_falta_verificar
+    lowers_confidence: true
+    text: "Amenaza y riesgo por deslizamiento urbano (planos U-4 y U-5): esas capas solo están publicadas como imagen y todavía no se cruzan con el lote."
+  - id: verify_pot_changes
+    list: que_falta_verificar
+    text: "Si hay ajustes o modificaciones del POT en trámite que cambien esta norma (NO VERIFICADO por el sistema)."
+  - id: verify_area_mismatch
+    list: que_falta_verificar
+    lowers_confidence: true
+    when: {fact: parcel.area_diff_pct, gte: 3}
+    text: "El área del mapa ({parcel.area_m2:,.0f} m²) y la de la ficha catastral ({parcel.area_record_m2:,.0f} m²) difieren un {parcel.area_diff_pct:.1f} %: conviene un levantamiento topográfico."
+  - id: verify_geotech
+    list: que_falta_verificar
+    when: {fact: overlay.geotechnical_treatment_area.present, exists: true}
+    text: "Condiciones del área con tratamiento geotécnico ({overlay.geotechnical_treatment_area.labels}): qué obras existen y si se exige estudio geotécnico para construir."
+  - id: verify_stream
+    list: que_falta_verificar
+    when: {any: [{fact: overlay.hydraulic_protection_zone.present, exists: true},
+                 {fact: overlay.flood_geologic_setback.present, exists: true},
+                 {fact: overlay.flood_hydrologic_setback.present, exists: true}]}
+    text: "Ancho exacto de la protección del cauce y de los retiros por inundación sobre el terreno (autoridad ambiental y Planeación)."
+  - id: verify_road_plan
+    list: que_falta_verificar
+    when: {fact: line.road_plan.distance_m, lte: 30}
+    text: "Si el plan vial afecta parte del lote (los códigos de tipo de vía del plano U-13 no tienen leyenda publicada)."
+
+  # ------------------------------------------------------------------ siguientes análisis
+  - id: next_ficha
+    list: siguientes_analisis
+    when: {fact: zoning.norm_code, exists: true}
+    text: "Cargar la ficha normativa de {zoning.norm_code} (índices de ocupación y construcción, alturas, cesiones) para estimar cuánto se puede construir en el área libre."
+  - id: next_residual
+    list: siguientes_analisis
+    text: "Valor residual del lote: lo que vale el suelo según lo que se puede construir, los precios de venta y los costos."
+  - id: next_comparables
+    list: siguientes_analisis
+    text: "Comparables de mercado en la zona (ofertas de lotes y de proyectos nuevos)."
+  - id: next_assembly
+    list: siguientes_analisis
+    when: {fact: zoning.treatment, eq: development}
+    text: "Englobe con predios vecinos: área total, área libre conjunta y forma del lote resultante."
+  - id: next_slope
+    list: siguientes_analisis
+    text: "Pendientes del terreno con un modelo de elevación gratuito, para ubicar la parte construible."
+  - id: next_frontage
+    list: siguientes_analisis
+    text: "Frentes reales sobre las vías (con topografía o con los linderos de la escritura)."
+
+glossary:
+  - id: ambito_normativo
+    term: Ámbito normativo (AN)
+    when: {fact: zoning.norm_code, exists: true}
+    text: >
+      En el POT de Manizales la norma urbana se organiza por ámbitos normativos (en esta capa,
+      AN 1 a AN 10). Cada ámbito remite a una ficha normativa con las condiciones para construir
+      (índices, alturas, cesiones, etc.). Esos valores todavía no están cargados en el sistema.
+  - id: tratamiento_desarrollo
+    term: Tratamiento de Desarrollo
+    when: {fact: zoning.treatment, eq: development}
+    text: >
+      Se aplica a suelo urbano que aún no se ha urbanizado. Normalmente, antes de construir hay
+      que urbanizar (licencia de urbanización) y entregar cesiones para vías, zonas verdes y
+      equipamientos. Según el tamaño del lote la norma puede exigir instrumentos adicionales:
+      confirmarlo con Planeación.
+  - id: tratamiento_consolidacion
+    term: Tratamiento de Consolidación
+    when: {fact: zoning.treatment, eq: consolidation}
+    text: >
+      Zonas ya urbanizadas donde se busca mantener o afianzar lo construido. En general se
+      construye predio a predio con licencia de construcción, según la ficha del ámbito.
+  - id: tratamiento_renovacion
+    term: Tratamiento de Renovación urbana
+    when: {fact: zoning.treatment, in: [renewal_reactivation, renewal_redevelopment]}
+    text: >
+      Zonas construidas donde la norma busca transformar o intensificar el uso: reactivación
+      (cambios predio a predio) o redesarrollo (proyectos más grandes, a veces con plan parcial).
+  - id: tratamiento_conservacion
+    term: Tratamiento de Conservación
+    when: {fact: zoning.treatment, eq: conservation}
+    text: >
+      Zonas con valores patrimoniales o urbanos que se deben proteger; las intervenciones están
+      más limitadas.
+  - id: tratamiento_mejoramiento
+    term: Tratamiento de Mejoramiento integral
+    when: {fact: zoning.treatment, eq: integral_upgrading}
+    text: >
+      Barrios con deficiencias de urbanismo o de vivienda donde la prioridad es mejorar vías,
+      servicios y espacio público.
+  - id: area_actividad
+    term: Área de actividad
+    when: {fact: zoning.canonical_class, exists: true}
+    text: >
+      Define qué usos se permiten (vivienda, comercio, servicios, industria). Usos mixtos permite
+      combinarlos; residencial prioriza vivienda; industrial, actividades productivas; eje
+      estructurante, corredores sobre vías principales. El detalle está en la tabla de usos del POT.
+  - id: atg
+    term: Área con tratamiento geotécnico (ATG)
+    when: {fact: overlay.geotechnical_treatment_area.present, exists: true}
+    text: >
+      Zona donde el municipio identificó condiciones del terreno (laderas, rellenos, inestabilidad)
+      que requieren o tuvieron manejo u obras geotécnicas. Construir ahí suele exigir estudios
+      geotécnicos detallados. El número (por ejemplo ATG 324) identifica el área en el plano D-1.
+  - id: proteccion_hidraulica
+    term: Zona de protección hidráulica
+    when: {fact: overlay.hydraulic_protection_zone.present, exists: true}
+    text: >
+      Franja junto a quebradas o cauces que se protege por su función hidráulica y ambiental. En
+      general no se puede edificar dentro de ella. La capa cita la Resolución 1767 de 2021.
+  - id: retiro_inundacion
+    term: Retiro por amenaza de inundación
+    when: {any: [{fact: overlay.flood_geologic_setback.present, exists: true},
+                 {fact: overlay.flood_hydrologic_setback.present, exists: true}]}
+    text: >
+      Distancia que se debe dejar libre desde un cauce por el riesgo de inundación o de
+      socavación. El retiro geológico depende de la forma del cauce y de sus orillas; el
+      hidrológico, de la creciente de diseño (por ejemplo, de 100 años).
+  - id: riesgo_mitigable
+    term: Riesgo mitigable / no mitigable
+    when: {any: [{fact: overlay.mitigable_with_works.present, exists: true},
+                 {fact: overlay.non_mitigable.present, exists: true}]}
+    text: >
+      Mitigable con obras: se puede ocupar si se hacen las obras que reduzcan el riesgo. No
+      mitigable: el riesgo no se puede reducir de forma razonable y no se debe ocupar.
+  - id: plusvalia
+    term: Participación en plusvalía
+    when: {fact: overlay.value_capture_area.present, exists: true}
+    text: >
+      Cobro que hace el municipio cuando una decisión de norma (por ejemplo, un mayor
+      aprovechamiento o un cambio de uso) aumenta el valor del suelo. Está en la Ley 388 de 1997
+      y se liquida al pedir la licencia o al vender.
+  - id: expansion
+    term: Suelo de expansión
+    when: {fact: overlay.expansion_land.present, exists: true}
+    text: >
+      Suelo fuera del perímetro urbano que el POT prevé incorporar a la ciudad, normalmente
+      mediante un plan parcial.
+  - id: area_restringida
+    term: Área con restricciones (unión) y área libre
+    when: {fact: restrictions.pct, exists: true}
+    text: >
+      El sistema une todas las capas de riesgo y protección que tocan el lote y cuenta una sola
+      vez lo que se superpone. El área libre es el resto del lote. No incluye retiros viales ni
+      aislamientos de la norma, ni la amenaza por deslizamiento urbana, que aún no se cruza.
+  - id: observado_estimado
+    term: Observado / estimado
+    when: {fact: parcel.area_m2, exists: true}
+    text: >
+      Observado: dato tal como lo publica la fuente (por ejemplo, el área de la ficha catastral).
+      Estimado: cálculo del sistema (por ejemplo, áreas medidas sobre el mapa o porcentajes).
