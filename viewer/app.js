@@ -38,7 +38,7 @@ const CANONICAL_ES = {
 };
 
 const state = { layers: [], visible: new Set(DEFAULT_ON), selected: null, legend: null,
-  auctions: [], auctionsOn: true };
+  auctions: [], auctionsOn: true, listings: [], listingsOn: true };
 
 const KIND_ES = { apartment: "Apartamento", house: "Casa", lot: "Lote", farm: "Predio rural",
   commercial: "Local", office: "Oficina", warehouse: "Bodega", other: "Inmueble", unknown: "Inmueble" };
@@ -48,7 +48,8 @@ const PROCESS_ES = { ejecutivo: "Ejecutivo", ejecutivo_garantia_real: "Ejecutivo
 const GEOCODE_ES = { registry_number: "por matrícula", cadastral_code: "por código catastral",
   cadastral_code_prefix: "por código catastral (aprox.)", address_cadastre: "por dirección",
   address_same_block: "por dirección (misma cuadra)", municipality_seat: "solo municipio (aprox.)",
-  address_cadastre_ambiguous: "por dirección (varios predios)", not_located: "sin ubicar" };
+  address_cadastre_ambiguous: "por dirección (varios predios)", not_located: "sin ubicar",
+  source_point: "punto marcado a mano (aprox.)" };
 
 const map = new maplibregl.Map({
   container: "map",
@@ -96,6 +97,21 @@ function deckLayers() {
       updateTriggers: { getFillColor: layer.key },
     }));
   }
+  if (state.listingsOn && state.listings.length) {
+    out.push(new deck.ScatterplotLayer({
+      id: "listings",
+      data: state.listings,
+      pickable: true,
+      stroked: true,
+      radiusUnits: "pixels",
+      getPosition: (f) => f.geometry.coordinates,
+      getRadius: 6,
+      getFillColor: (f) => (f.properties.last_drop_pct ? [22, 163, 74, 230] : [14, 116, 144, 210]),
+      getLineColor: [255, 255, 255, 255],
+      lineWidthUnits: "pixels",
+      getLineWidth: 1.5,
+    }));
+  }
   if (state.auctionsOn && state.auctions.length) {
     out.push(new deck.ScatterplotLayer({
       id: "auctions",
@@ -136,6 +152,10 @@ function getTooltip({ object, layer }) {
   if (!object || !layer) return null;
   const p = object.properties || {};
   if (layer.id === "mvt-parcels") return `Predio ${p.npn || ""}`;
+  if (layer.id === "listings") {
+    return `Anuncio · ${KIND_ES[p.kind] || "Inmueble"} · ${p.barrio || p.municipality || ""}\n` +
+      `Pide ${money(p.price)}${p.price_per_m2 ? ` · ${money(p.price_per_m2)}/m²` : ""}`;
+  }
   if (layer.id === "auctions") {
     return `Remate · ${KIND_ES[p.kind] || "Inmueble"} · ${p.municipality || ""}\n` +
       `Avalúo ${money(p.appraisal)} · ${p.auction_at ? p.auction_at.slice(0, 10) : "sin fecha"}`;
@@ -148,6 +168,10 @@ function getTooltip({ object, layer }) {
 async function onMapClick(info) {
   if (info.object && info.layer && info.layer.id === "auctions") {
     renderAuction(info.object);
+    return true;
+  }
+  if (info.object && info.layer && info.layer.id === "listings") {
+    renderListing(info.object);
     return true;
   }
   if (info.object && info.layer && info.layer.id === "mvt-parcels") {
@@ -431,6 +455,7 @@ async function loadAuctions() {
 function renderAuction(f) {
   const p = f.properties;
   const box = document.getElementById("auction-info");
+  box.querySelector("h2").textContent = "Remate";
   const base = p.base_value != null
     ? `${money(p.base_value)}${p.base_pct ? ` (${fmt(p.base_pct)} %)` : ""} ${tag(p.base_valuation)}`
     : (p.base_pct ? `${fmt(p.base_pct)} % del avalúo` : "—");
@@ -469,6 +494,81 @@ function renderAuction(f) {
   box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+async function loadListings() {
+  const list = document.getElementById("listing-list");
+  const v = (id) => document.getElementById(id).value;
+  const q = new URLSearchParams();
+  if (v("lst-kind")) q.set("kinds", v("lst-kind"));
+  if (v("lst-min")) q.set("price_min", String(Math.round(Number(v("lst-min")) * 1e6)));
+  if (v("lst-max")) q.set("price_max", String(Math.round(Number(v("lst-max")) * 1e6)));
+  try {
+    const res = await fetch(`/listings?${q}`);
+    if (!res.ok) throw new Error(res.statusText);
+    state.listings = (await res.json()).features;
+  } catch (e) {
+    list.innerHTML = '<p class="muted">No se pudieron cargar los anuncios.</p>';
+    return;
+  }
+  list.innerHTML = state.listings.length
+    ? `<p class="muted">${state.listings.length} anuncios</p>` + state.listings.map((f, i) => {
+      const p = f.properties;
+      return `<div class="auc-item" data-i="${i}">${esc(KIND_ES[p.kind] || "Inmueble")} ·
+        ${esc(p.barrio || p.municipality || "")}<br>Pide ${money(p.price)}
+        ${p.price_per_m2 ? ` · ${money(p.price_per_m2)}/m²` : ""}
+        ${p.last_drop_pct ? `<span class="badge band">bajó ${fmt(p.last_drop_pct, 1)} %</span>` : ""}
+        ${p.matches && p.matches.length ? '<span class="badge low">posible duplicado</span>' : ""}
+      </div>`;
+    }).join("")
+    : '<p class="muted">Aún no hay anuncios. Copie la plantilla a data/listings/manual.csv.</p>';
+  list.querySelectorAll(".auc-item").forEach((el) => el.addEventListener("click", () => {
+    const f = state.listings[Number(el.dataset.i)];
+    map.flyTo({ center: f.geometry.coordinates, zoom: Math.max(map.getZoom(), 15) });
+    renderListing(f);
+  }));
+  refresh();
+}
+
+function renderListing(f) {
+  const p = f.properties;
+  const area = [p.area_built_m2 && `${fmt(p.area_built_m2, 1)} m² construidos`,
+    p.area_land_m2 && `${fmt(p.area_land_m2, 1)} m² de lote`].filter(Boolean).join(" · ");
+  const rows = [
+    ["Precio pedido", money(p.price)],
+    ["Precio por m²", p.price_per_m2 ? `${money(p.price_per_m2)} (pedido)` : "—"],
+    ["Administración", p.admin_fee ? money(p.admin_fee) : "—"],
+    ["Tipo", KIND_ES[p.kind] || "Inmueble"],
+    ["Área", area || "—"],
+    ["Habitaciones / baños / parqueaderos", [p.rooms, p.baths, p.parking].map((x) => x ?? "—").join(" / ")],
+    ["Estrato", p.estrato ?? "—"],
+    ["Barrio / municipio", [p.barrio, p.municipality].filter(Boolean).join(" · ") || "—"],
+    ["Dirección (sin apto)", p.address_norm || "—"],
+    ["Anunciante (empresa)", p.advertiser_company || "—"],
+    ["Ubicación en el mapa", `${GEOCODE_ES[p.geocode_method] || p.geocode_method} · confianza ${fmt(p.geocode_confidence, 2)}`],
+    ["Historial de precio", p.price_history.map((h) => `${h.on}: ${money(h.price)}`).join(" · ") || "—"],
+    ["Posibles duplicados", (p.matches || []).map((m) =>
+      `${m.channel === "auction" ? "remate" : "anuncio"} (${m.label}, ${fmt(m.score * 100)} %)`).join(" · ") || "ninguno"],
+  ];
+  document.getElementById("auction-body").innerHTML = `
+    <p class="warn"><strong>${esc(p.label)}.</strong> Datos copiados de un portal; confirme
+      con el anunciante.</p>
+    <table class="kv">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>
+    ${p.url ? `<p><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Ver el anuncio
+      original</a> (${esc(p.portal)})</p>` : ""}`;
+  const box = document.getElementById("auction-info");
+  box.querySelector("h2").textContent = "Anuncio";
+  box.hidden = false;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+document.getElementById("listing-filter").addEventListener("change", (ev) => {
+  if (ev.target.id === "lst-on") {
+    state.listingsOn = ev.target.checked;
+    refresh();
+    return;
+  }
+  loadListings();
+});
+
 document.getElementById("auction-filter").addEventListener("change", (ev) => {
   if (ev.target.id === "auc-on") {
     state.auctionsOn = ev.target.checked;
@@ -494,6 +594,7 @@ async function init() {
   renderLayerList();
   refresh();
   loadAuctions();
+  loadListings();
   const code = new URLSearchParams(location.search).get("predio");
   if (code) showParcel(code, true);
 }

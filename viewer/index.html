@@ -50,6 +50,27 @@
       <div id="auction-body"></div>
     </section>
 
+    <section id="listings">
+      <h2>Anuncios (precio pedido)</h2>
+      <form id="listing-filter" autocomplete="off">
+        <label class="row"><input type="checkbox" id="lst-on" checked> Mostrar en el mapa</label>
+        <label class="row">Tipo
+          <select id="lst-kind">
+            <option value="">Todos</option>
+            <option value="apartment">Apartamento</option>
+            <option value="house">Casa</option>
+            <option value="lot,farm">Lote / rural</option>
+            <option value="commercial,office,warehouse">Local / oficina / bodega</option>
+          </select></label>
+        <label class="row">Precio (millones COP)
+          <span><input type="number" id="lst-min" min="0" step="10"> –
+          <input type="number" id="lst-max" min="0" step="10"></span></label>
+      </form>
+      <p class="warn small">Precio pedido por el anunciante, no precio de venta. Los anuncios
+        se cargan a mano desde data/listings/manual.csv.</p>
+      <div id="listing-list"><p class="muted">Cargando…</p></div>
+    </section>
+
     <section id="layers">
       <h2>Capas</h2>
       <div id="layer-list"><p class="muted">Cargando…</p></div>
@@ -67,7 +88,7 @@
 
     <footer>
       <p class="muted">Datos: Alcaldía de Manizales (servidor SIG municipal) · catastro MASORA ·
-        avisos de remate publicados en La Patria · cabeceras municipales DANE (DIVIPOLA).
+        avisos de remate publicados en La Patria · anuncios copiados a mano · cabeceras municipales DANE (DIVIPOLA).
         Información de referencia, no reemplaza el certificado de tradición ni el concepto de
         norma de Planeación.</p>
     </footer>

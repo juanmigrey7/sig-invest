@@ -74,13 +74,13 @@ button.small { padding: 5px 10px; border: 1px solid var(--accent); background: #
   color: var(--accent); border-radius: 6px; font: inherit; cursor: pointer; }
 
 /* auctions */
-#auction-filter { display: grid; gap: 4px; font-size: 13px; }
-#auction-filter .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-#auction-filter input[type=number] { width: 64px; }
+#auction-filter, #listing-filter { display: grid; gap: 4px; font-size: 13px; }
+#auction-filter .row, #listing-filter .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+#auction-filter input[type=number], #listing-filter input[type=number] { width: 64px; }
 #auction-filter input[type=date] { width: 118px; }
 .warn { background: #fff4e5; border-left: 3px solid #f59e0b; padding: 6px 8px; }
 .small { font-size: 12px; }
-#auction-list { max-height: 220px; overflow-y: auto; font-size: 12px; }
+#auction-list, #listing-list { max-height: 220px; overflow-y: auto; font-size: 12px; }
 .auc-item { padding: 4px 6px; border-bottom: 1px solid #eee; cursor: pointer; }
 .auc-item:hover { background: #f3f6fb; }
 .auc-item.band { border-left: 4px solid #ea580c; }
