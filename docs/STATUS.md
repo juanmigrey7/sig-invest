@@ -74,3 +74,15 @@ Known gaps / next: urban landslide rasters (U-4/U-5) not queryable yet; road-pla
 **2026-12-12 — Baseline.** The Phase 1 viewer (map, layer toggles, parcel panel with restriction union/free area) was approved by the owner as the starting point. Tagged locally as `v0.1.0-phase1-baseline` (not pushed).
 
 **2026-12-12 — Interpretation feature (on top of the baseline).** Rule-based "Interpretación" tab (semáforo, a favor / en contra, qué falta verificar, siguientes análisis, glosario) and a "¿Cómo leer el mapa?" legend, both driven by adapter YAML (`adapters/co_manizales/interpretation.yaml`, `legend.yaml`). Validation lot → **rojo** (62 % restricted ≥ 50 % band), confidence *baja* (landslide rasters not crossed; map vs. record area differ 3.5 %). Risk/road layers re-ingested from cache to apply the filled vocabulary. Tests: engine unit tests + fixture test.
+
+**2026-12-13 — Landslide sampling + Phase 2 (judicial auctions) first cut.**
+
+- U-4/U-5 landslide rasters: on-demand per-parcel sampling (`/parcels/{code}/raster-samples`), shown in the viewer and used by the interpretation (legend mapping UNVERIFIED).
+- La Patria auctions: 13 Sunday issues (2026-09-20 … 12-13) → 80 notices (73 real estate, 7 vehicles) → 64 distinct properties (9 re-announced). 52 already past, 12 open.
+- Extraction accuracy on 10 held-out notices: 117/121 fields (96.7 %); 20 notices routed to review + `inbox/auctions/`.
+- Location: Manizales 35 properties — 18 at parcel/block level (cadastral code or address), 17 city-level; 29 in other Caldas municipalities at the municipal seat.
+- API `GET /auctions` (GeoJSON, price band + date filters); viewer "Remates judiciales" panel with band highlight (default COP 300–350 M), date filter, mandatory verification warning and link to the original notice.
+- Shortlist: `python -m core.auctions.cli shortlist --market co_manizales` → `data/reports/auction_shortlist_YYYYMMDD.{csv,md}` (gitignored). Today: 1 open auction in band.
+- Weekly run: `python -m core.auctions.cli ingest --market co_manizales --days 14` (scheduler not yet wired).
+- Checks: `scripts/check.py` green (91 tests).
+- Known gaps: matrícula → parcel only works for manual aliases (registry numbers are not public per parcel); multi-property notices keep the first appraisal and are flagged; entity names are sometimes truncated (never persons).

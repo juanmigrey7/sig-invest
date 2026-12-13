@@ -11,7 +11,7 @@ Evidence: research reports in project files `/research/R1..R4` (2026-12-09). "Ve
 | corpocaldas | EEP 2026 + POMCAS | https://swappweb.corpocaldas.gov.co/waserver/rest/services/ | ArcGIS REST | Medium | Low | none declared | Low | indexed only | — |
 | dane_mgn | DANE MGN 2025 (blocks) | https://geoportal.dane.gov.co/ | file download | High | Low | UNVERIFIED | Low | indexed | — |
 | basemap | Protomaps PMTiles extract / OpenFreeMap | https://maps.protomaps.com/builds , https://tiles.openfreemap.org/styles/liberty | local file / style URL | High | Low | ODbL attribution | Low | indexed | — |
-| lp_edictos | La Patria edictos (auctions) | https://www.lapatria.com/edictos/informacion-legal-{id} | weekly HTML + regex | High | Low | meta robots index,follow; robots.txt & ToS UNVERIFIED | Medium | content verified | weekly automatic, low rate, no personal data (2026-12-09) |
+| lp_edictos | La Patria edictos (auctions) | https://www.lapatria.com/edictos (index, `?page=n`) → `/edictos/informacion-legal-{id}` | weekly HTML + rule/regex extractor (`adapters/co_manizales/auctions`) | High | Low | robots.txt checked 2026-12-13: `/edictos` allowed (only admin/search/user paths disallowed); footer reserves reproduction rights → only facts extracted, pages cached privately, never republished | Medium | **in production locally** since 2026-12-13: 13 Sunday issues (2026-09-20 … 12-13), 80 notices | weekly automatic, low rate, no personal data (2026-12-09) |
 | rj_pubproc | Rama Judicial Publicaciones Procesales | https://publicacionesprocesales.ramajudicial.gov.co/ | PDF by uuid | Medium | Medium | UNVERIFIED | Low | partially verified | — |
 | sae_cisa_dian | SAE, CISA, DIAN remates, El Martillo, Alcaldía EBE sales | see R2 | later | Low–Med | Med–High | UNVERIFIED | Low | partial | — |
 | fincaraiz | Fincaraíz | https://www.fincaraiz.com.co/venta/{type}/manizales/caldas | SSR HTML/JSON-LD, ≤1 req/10 s, daily | High | Low | UNVERIFIED | Medium | verified (listing pages) | proposed, not objected |
@@ -24,6 +24,8 @@ Evidence: research reports in project files `/research/R1..R4` (2026-12-09). "Ve
 | press | La Patria, Eje21, Google News RSS | see R4 | RSS / HTML | Medium | Low | UNVERIFIED | Low | partial | — |
 | dane_ipvn / icoced / elic | DANE indices | dane.gov.co | XLSX download | High | Low | DANE terms UNVERIFIED | Low | verified | — |
 | igac_tx | IGAC registry transactions 2015–2023 | https://www.datos.gov.co/…/7y2j-43cv | Socrata | Medium | Low | UNVERIFIED | Low | Manizales rows UNVERIFIED | — |
+| mzl_cad_addresses | Catastro MASORA table 6 (address `direccion`, `barrio` code) | …/2022_WEB/2022_consulta_catas_urbano_web_NEW/MapServer/6 | ArcGIS REST, non-personal fields only | Medium | Low | idem municipal ArcGIS | Low | ingested 2026-12-13: 183,533 rows, 170,529 joined to parcels; `barrio` is a numeric code, not a name | — |
+| dane_divipola | DANE DIVIPOLA municipal seat points (Caldas) | https://www.datos.gov.co/resource/gdxc-w37w.json?cod_dpto=17 | Socrata JSON, one-off, shipped as `adapters/co_manizales/reference/caldas_municipalities.json` | High | Low | open data | Low | verified 2026-12-13 (27 municipalities) | — |
 | coordenada_urbana | Camacol Coordenada Urbana / Analítika | — | Excel file-drop (stub) | — | — | paid | — | stub only | last phase |
 
 ## Manizales municipal ArcGIS layer catalogue (ingested 2026-12-12)
@@ -62,3 +64,12 @@ Root: https://sig.manizales.gov.co/wadmzl/rest/services (ArcGIS Server 11.4, max
 | `parcels` | Límite predial urbano + tabla MASORA | — | 2022_WEB | Polygon | | 82860 | 2026-12-12 19:03 |
 
 Notes: U-4/U-5 urban landslide hazard/risk are rasters (UNVERIFIED as vectors). `TIPOVIAPOT` codes 0-4 of U-13 have no published legend (UNVERIFIED). 83,133 parcel features upstream -> 82,860 unique NPNs stored (33 without NPN/geometry skipped; duplicate-NPN pieces upserted). Matrícula is not published per parcel; it is attached manually as an alias.
+
+## La Patria auction notices: how it works (2026-12-13)
+
+- Route: the index page lists one page per publication day; auction notices are mainly in the **Sunday** issue, section REMATES. Each notice ends with a publication code (`13-XII-26-H133914`) used to cut the section into notices.
+- Politeness: `core/harvest/web.py` `PoliteFetcher` — robots.txt checked, ≥ 10 s between requests, honest User-Agent, every page cached in `data/raw/web/` (gitignored), stops on 403/429/captcha. A weekly run is 2 index pages + 1 issue page.
+- Extraction: rule-based (`extract.py`). Base % and base value are taken from the notice; a value computed from % × appraisal is stored as `estimated`. Notices with missing/doubtful fields go to `sig.review_item` and to `inbox/auctions/*.json` (assisted extraction).
+- Personal data: names/IDs of natural persons are never stored; plaintiff and sequestration agent are kept only when they are legal entities; stored notice text is redacted (IDs, phones, personal e-mails, name runs, boundary descriptions with neighbours' names).
+- Measured accuracy (2026-12-13): 10 held-out notices, 121 fields checked by reading the original text: 117 correct (96.7 %); 7/10 notices fully correct. Small sample, checked by the assistant, not by a person.
+- Location: matrícula → parcel (only manual aliases exist), cadastral code → parcel, address → cadastral address (exact, then same block face), else municipal seat point (confidence 0.2).
