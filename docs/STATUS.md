@@ -86,3 +86,12 @@ Known gaps / next: urban landslide rasters (U-4/U-5) not queryable yet; road-pla
 - Weekly run: `python -m core.auctions.cli ingest --market co_manizales --days 14` (scheduler not yet wired).
 - Checks: `scripts/check.py` green (91 tests).
 - Known gaps: matrícula → parcel only works for manual aliases (registry numbers are not public per parcel); multi-property notices keep the first appraisal and are flagged; entity names are sometimes truncated (never persons).
+
+**2026-12-13 (later) — Phase 2 leftovers done; Phase 3 started with manual listings.**
+
+- Weekly auction run scheduled (Windows Task Scheduler, current user, Monday 06:00): `scripts/windows/weekly_auctions.ps1`; install/uninstall scripts next to it. Manual test run OK (12 notices, 0 errors); log in `data/logs/`.
+- Landslide samples for lot 100-202536 (19 points, ~25 m): hazard 68 % medio / 32 % bajo; risk 32 % bajo / 37 % medio / 32 % alto. Class mapping UNVERIFIED.
+- Multi-asset notices: 2 found; per-asset appraisals stored, sum used as appraisal (one sums $332 M, in band, already past).
+- Fincaraíz: robots.txt allows listing paths, terms forbid scraping/bots → automated connector not built; owner decision pending (options in SOURCES.md).
+- Listings: migration 0007 (`listing_detail`), `core/listings` (store, price history and drops, cross-source match, parser-break check), manual CSV source, `GET /listings`, viewer layer "Anuncios (precio pedido)" with type and price filters, price per m², price history and possible duplicates. No real listings loaded yet.
+- Stubs: e-mail alerts (needs a dedicated mailbox) and Properati historical dataset (needs Kaggle/BigQuery access).
