@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -19,10 +20,28 @@ logger = logging.getLogger(__name__)
 CONTEXT_FILE = Path(__file__).with_name("site_context.yaml")
 
 
+def _signed_area(ring: list[list[float]]) -> float:
+    """Shoelace sum: positive for counter-clockwise rings, negative for clockwise."""
+    return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in pairwise(ring))
+
+
 def esri_polygon(geometry: dict[str, Any]) -> dict[str, Any]:
-    """GeoJSON (Multi)Polygon in EPSG:4326 -> Esri JSON polygon."""
+    """GeoJSON (Multi)Polygon in EPSG:4326 -> Esri JSON polygon.
+
+    Esri reads ring orientation: outer rings must be clockwise and holes counter-clockwise,
+    the opposite of GeoJSON (RFC 7946). Sent as-is, a counter-clockwise outer ring is taken
+    as a hole, and the server answers HTTP 400 to queries with a small ``distance`` buffer
+    (verified live on the Manizales server, 2026-12-13: 80 m failed, 500 m did not).
+    """
     polys = [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]
-    rings = [[[round(x, 7), round(y, 7)] for x, y, *_ in ring] for poly in polys for ring in poly]
+    rings: list[list[list[float]]] = []
+    for poly in polys:
+        for i, ring in enumerate(poly):
+            pts = [[round(x, 7), round(y, 7)] for x, y, *_ in ring]
+            clockwise = _signed_area(pts) < 0
+            if clockwise != (i == 0):  # outer ring -> clockwise, holes -> counter-clockwise
+                pts.reverse()
+            rings.append(pts)
     return {"rings": rings, "spatialReference": {"wkid": 4326}}
 
 
