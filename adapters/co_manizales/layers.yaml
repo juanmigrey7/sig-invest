@@ -300,6 +300,15 @@ layers:
     fields: [OBJECTID, Ficha_Nuev, id_ph2, nro_ficha, AREA_CONS, area_lote_privada, destino_economico, VIGENCIA]
     ingest: parcel_attributes
 
+  - key: mzl.cad.urban_addresses
+    service: 2022_WEB/2022_consulta_catas_urbano_web_NEW
+    layer_id: 6
+    title: Catastro MASORA (direcciones y barrios)
+    theme: parcels
+    # Property address and neighbourhood (not personal data); used to geolocate notices.
+    fields: [OBJECTID, Ficha_Nuev, id_ph2, direccion, barrio]
+    ingest: addresses
+
   - key: mzl.cad.rural_parcels
     service: 2022_WEB/2022_consulta_catas_rural_web_NEW
     layer_id: 1

@@ -64,6 +64,23 @@ class ManizalesParcels:
         logger.info("cadastral attribute rows loaded n=%d", len(rows))
         return rows
 
+    def fetch_addresses(self) -> Iterator[dict[str, Any]]:
+        """Yield cadastral addresses and neighbourhoods keyed by ``id_ph2`` (no personal data)."""
+        from .address import normalize_address
+
+        spec = self.catalog.get("mzl.cad.urban_addresses")
+        for row in self.client.iter_table_rows(
+            spec.service, spec.layer_id, spec.fields, order_by="OBJECTID"
+        ):
+            raw = (row.get("direccion") or "").strip() or None
+            yield {
+                "id_ph2": str(row.get("id_ph2") or "") or None,
+                "ficha": row.get("Ficha_Nuev"),
+                "address_raw": raw,
+                "address_norm": normalize_address(raw, cadastral=True),
+                "barrio": (row.get("barrio") or "").strip().upper() or None,
+            }
+
     def fetch_parcels(self, where: str = "1=1") -> Iterator[Parcel]:
         """Yield canonical parcels joined with their (non-personal) cadastral attributes."""
         spec = self.catalog.get(GEOMETRY_LAYER)

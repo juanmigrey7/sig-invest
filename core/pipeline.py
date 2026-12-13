@@ -419,6 +419,54 @@ def ingest_parcels(market: str, where: str = "1=1") -> tuple[int, int]:
     return loaded, skipped
 
 
+def ingest_addresses(market: str) -> dict[str, int]:
+    """Attach cadastral addresses / neighbourhoods to already-loaded parcels (for geocoding)."""
+    provider = registry.get(market, ProviderKind.PARCEL_SOURCE, "cadastre")()
+    with get_engine().begin() as conn:
+        ensure_source(conn, provider.source)
+        run_id = start_run(conn, provider.source_id, {"what": "addresses"})
+        by_ph2 = dict(
+            conn.execute(
+                text(
+                    "SELECT value, parcel_id FROM sig.parcel_identifier "
+                    "WHERE market = :m AND kind = 'id_ph2'"
+                ),
+                {"m": market},
+            ).all()
+        )
+        stats = {"rows": 0, "matched": 0, "normalised": 0}
+        attrs: dict[Any, dict[str, Any]] = {}
+        for row in provider.fetch_addresses():
+            stats["rows"] += 1
+            pid = by_ph2.get(row["id_ph2"])
+            if pid is None:
+                continue
+            stats["matched"] += 1
+            stats["normalised"] += int(bool(row["address_norm"]))
+            add_identifiers(
+                conn,
+                pid,
+                market,
+                {"address": row["address_norm"], "barrio": row["barrio"]},
+                provider.source_id,
+                confidence=0.9,
+            )
+            a = attrs.setdefault(pid, {})
+            if row["address_raw"] and "direccion" not in a:
+                a["direccion"] = row["address_raw"]
+            if row["barrio"]:
+                a["barrio"] = row["barrio"]
+        conn.execute(
+            text(
+                "UPDATE sig.parcel SET attributes = attributes || CAST(:a AS jsonb) WHERE id = :id"
+            ),
+            [{"id": k, "a": json.dumps(v, ensure_ascii=False)} for k, v in attrs.items()],
+        )
+        audit(conn, "parcel", "*", "cadastral addresses attached", stats)
+        finish_run(conn, run_id, "ok", n_new=stats["matched"])
+    return stats
+
+
 def add_manual_alias(market: str, npn: str, kind: str, value: str, source: str) -> int:
     """Attach an identifier given by a person (e.g. a matrícula) to an existing parcel."""
     with get_engine().begin() as conn:
@@ -451,9 +499,14 @@ def main(argv: list[str] | None = None) -> int:
     ali.add_argument("--kind", required=True)
     ali.add_argument("--value", required=True)
     ali.add_argument("--source", default="manual_owner")
+    adr = sub.add_parser("addresses", help="attach cadastral addresses to parcels")
+    adr.add_argument("--market", required=True)
     args = ap.parse_args(argv)
     configure_logging(get_settings().log_level)
     load_adapters([args.market])
+    if args.cmd == "addresses":
+        print(json.dumps(ingest_addresses(args.market)))
+        return 0
     if args.cmd == "alias":
         return add_manual_alias(args.market, args.npn, args.kind, args.value, args.source)
     if not args.skip_overlays:
