@@ -209,3 +209,14 @@ Changes vs. PHASES.md, with reasons:
 **Legal notes (not legal advice):** Ley 1581/2012 minimisation; auction decisions require checking the court file and the certificado de tradición (COP 23.000 online); CGP arts. 448–457 summarised in R2; consult a lawyer before bidding and before any owner-contact module.
 
 **Open questions for the owner:** see the Spanish executive summary.
+
+## 8. Parcel interpretation (rule-based, no LLM)
+
+`core/interpret/engine.py` turns the `/parcels/{code}` properties into flat **facts** (`parcel.*`, `zoning.*`, `overlay.<canonical_class>.*`, `line.<theme>.distance_m`, `restrictions.*`), each with value, `observed`/`estimated` and source layer. It then evaluates the market's `interpretation.yaml` (path given by the adapter's `MarketInfo.interpretation_file`):
+
+- `semaforo`: colour bands on one fact (Manizales: % of the lot under the union of risk/protection polygons: < 20 verde, < 50 amarillo, else rojo) plus overrides that can only make the colour worse (e.g. non-mitigable risk).
+- `rules`: each rule has a list (`puntos_a_favor`, `puntos_en_contra`, `que_falta_verificar`, `siguientes_analisis`), an optional condition (`fact` + `eq|ne|in|gte|gt|lte|lt|exists|missing`, `all`/`any`) and a Spanish text template. **A rule whose condition or text needs a missing fact is not emitted**, so no statement exists without a supporting fact; each emitted statement lists its facts. Rules flagged `lowers_confidence` reduce `confianza` (alta → media → baja).
+- `glossary`: "¿Qué significa?" entries shown only when the term applies.
+- `headline` per colour and a standing `disclaimer`.
+
+The core holds no wording or thresholds; adding a market means adding its YAML. The viewer legend works the same way (`legend.yaml`, served at `/legend`; the viewer draws with those colours). Endpoints: `GET /parcels/{code}/interpretation`, `GET /legend`.

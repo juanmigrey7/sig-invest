@@ -72,3 +72,5 @@ Pending
 Known gaps / next: urban landslide rasters (U-4/U-5) not queryable yet; road-plan legend; frontage estimate from road centrelines is unreliable (±50 m) and is not shown in the UI; basemap is online OpenFreeMap (self-hosted PMTiles later); lot-combination analysis for the validation lot pending owner's neighbour parcel id.
 
 **2026-12-12 — Baseline.** The Phase 1 viewer (map, layer toggles, parcel panel with restriction union/free area) was approved by the owner as the starting point. Tagged locally as `v0.1.0-phase1-baseline` (not pushed).
+
+**2026-12-12 — Interpretation feature (on top of the baseline).** Rule-based "Interpretación" tab (semáforo, a favor / en contra, qué falta verificar, siguientes análisis, glosario) and a "¿Cómo leer el mapa?" legend, both driven by adapter YAML (`adapters/co_manizales/interpretation.yaml`, `legend.yaml`). Validation lot → **rojo** (62 % restricted ≥ 50 % band), confidence *baja* (landslide rasters not crossed; map vs. record area differ 3.5 %). Risk/road layers re-ingested from cache to apply the filled vocabulary. Tests: engine unit tests + fixture test.
