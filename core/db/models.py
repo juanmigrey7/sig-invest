@@ -234,6 +234,28 @@ class AuctionDetailRow(Base):
     notice_text_redacted: Mapped[str | None] = mapped_column(Text)
 
 
+class ListingDetailRow(Base):
+    __tablename__ = "listing_detail"
+    __table_args__ = {"schema": SCHEMA}  # noqa: RUF012
+    property_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey(f"{SCHEMA}.property.id"), primary_key=True
+    )
+    portal: Mapped[str] = mapped_column(Text)
+    listing_id: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    operation: Mapped[str] = mapped_column(Text)
+    municipality: Mapped[str | None] = mapped_column(Text)
+    barrio: Mapped[str | None] = mapped_column(Text)
+    estrato: Mapped[int | None] = mapped_column(SmallInteger)
+    rooms: Mapped[int | None] = mapped_column(SmallInteger)
+    baths: Mapped[int | None] = mapped_column(SmallInteger)
+    parking: Mapped[int | None] = mapped_column(SmallInteger)
+    admin_fee: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    advertiser_company: Mapped[str | None] = mapped_column(Text)
+    facts: Mapped[dict[str, Any]] = _jsonb()
+    matches: Mapped[list[Any]] = mapped_column(JSONB)
+
+
 class CatalystRow(_Traced, Base):
     __tablename__ = "catalyst"
     __table_args__ = {"schema": SCHEMA}  # noqa: RUF012
