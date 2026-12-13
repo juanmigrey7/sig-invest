@@ -58,6 +58,18 @@ def _auction_locator():
     return ManizalesAuctionLocator()
 
 
+def _manual_listings():
+    from .listings.manual_csv import ManualCsvListings
+
+    return ManualCsvListings()
+
+
+def _listing_locator():
+    from .listings.locate import ManizalesListingLocator
+
+    return ManizalesListingLocator()
+
+
 def register(reg: Registry) -> None:
     """Register this market's providers in ``reg``."""
     reg.register(MARKET, ProviderKind.MARKET_INFO, "meta", MarketInfo())
@@ -66,3 +78,5 @@ def register(reg: Registry) -> None:
     reg.register(MARKET, ProviderKind.RASTER_SAMPLER, "landslide", _rasters)
     reg.register(MARKET, ProviderKind.AUCTION_SOURCE, "la_patria", _auctions)
     reg.register(MARKET, ProviderKind.GEOCODER, "auction_locator", _auction_locator)
+    reg.register(MARKET, ProviderKind.LISTING_SOURCE, "manual_csv", _manual_listings)
+    reg.register(MARKET, ProviderKind.GEOCODER, "listing_locator", _listing_locator)
