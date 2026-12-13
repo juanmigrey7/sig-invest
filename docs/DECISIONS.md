@@ -25,3 +25,4 @@
 | 2026-12-12 | Map tiles are served by PostGIS (`ST_AsMVT`) from FastAPI; viewer uses MapLibre + deck.gl MVTLayer; basemap OpenFreeMap online for now | Zero cost, no tile server to install, low RAM | Claude (technical) |
 | 2026-12-12 | Vector tiles use a stored, generated EPSG:3857 column (migration 0004); layers with > 5,000 features are only tiled from zoom 12 | On-the-fly reprojection took 7-16 s per tile for rural landslide layers | Claude (technical) |
 | 2026-12-12 | Line overlays (road plan) are reported as nearest segment distance per class, not area | Lines have no area; avoids 15 duplicate rows per parcel | Claude (technical) |
+| 2026-12-12 | Phase 1 viewer kept as baseline: local annotated tag `v0.1.0-phase1-baseline`; later features build on top without changing the existing data panel | Owner: "Me gusta esto primero que veo, quisiera que lo guardaras como base de partida" | Owner |

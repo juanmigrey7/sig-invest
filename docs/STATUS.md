@@ -70,3 +70,5 @@ Pending
 - `scripts/check.py`: ruff + format + **47 tests passed**.
 
 Known gaps / next: urban landslide rasters (U-4/U-5) not queryable yet; road-plan legend; frontage estimate from road centrelines is unreliable (±50 m) and is not shown in the UI; basemap is online OpenFreeMap (self-hosted PMTiles later); lot-combination analysis for the validation lot pending owner's neighbour parcel id.
+
+**2026-12-12 — Baseline.** The Phase 1 viewer (map, layer toggles, parcel panel with restriction union/free area) was approved by the owner as the starting point. Tagged locally as `v0.1.0-phase1-baseline` (not pushed).
