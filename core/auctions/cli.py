@@ -1,6 +1,7 @@
 """Auction pipeline CLI.
 
     python -m core.auctions.cli ingest --market co_manizales --days 92
+    python -m core.auctions.cli ingest --market co_manizales --days 14 --source rama_judicial
     python -m core.auctions.cli shortlist --market co_manizales --min 300000000 --max 350000000
 
 Runs are sequential and polite (the source enforces its own rate limit and cache).
@@ -51,6 +52,7 @@ def ingest(market: str, days: int, source_name: str = "la_patria") -> dict[str, 
     locator = registry.get(market, ProviderKind.GEOCODER, "auction_locator")()
     since = date.today() - timedelta(days=days)
     records = source.collect(since)
+    unreadable = [asdict(u) for u in getattr(source, "unreadable", [])]
     with get_engine().begin() as conn:
         ensure_source(conn, source.source)
         run_id = start_run(conn, source.source_id, {"since": since.isoformat(), "days": days})
@@ -61,6 +63,14 @@ def ingest(market: str, days: int, source_name: str = "la_patria") -> dict[str, 
         finish_run(conn, run_id, "ok", n_new=stats.new)
     out = asdict(stats)
     out["closed"] = closed
+    out["source"] = source_name
+    if unreadable:
+        # files the parser could not read (scanned, not a PDF...): manual queue, local only
+        INBOX.mkdir(parents=True, exist_ok=True)
+        path = INBOX / f"unreadable_{source.source_id}_{date.today():%Y%m%d}.json"
+        path.write_text(json.dumps(unreadable, ensure_ascii=False, indent=2), encoding="utf-8")
+        out["unreadable"] = len(unreadable)
+        out["unreadable_file"] = str(path)
     return out
 
 
@@ -163,6 +173,9 @@ def main(argv: list[str] | None = None) -> int:
     ing = sub.add_parser("ingest")
     ing.add_argument("--market", required=True)
     ing.add_argument("--days", type=int, default=14)
+    ing.add_argument(
+        "--source", default="la_patria", help="la_patria | rama_judicial (registered name)"
+    )
     sl = sub.add_parser("shortlist")
     sl.add_argument("--market", required=True)
     sl.add_argument("--min", type=int, default=300_000_000)
@@ -170,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     configure_logging(get_settings().log_level)
     if args.cmd == "ingest":
-        print(json.dumps(ingest(args.market, args.days), default=str))
+        print(json.dumps(ingest(args.market, args.days, args.source), default=str))
         return 0
     with get_engine().connect() as conn:
         rows = shortlist(conn, args.market, args.min, args.max)

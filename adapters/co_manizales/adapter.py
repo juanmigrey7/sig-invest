@@ -52,6 +52,12 @@ def _auctions():
     return LaPatriaAuctionSource()
 
 
+def _rama_judicial():
+    from .auctions.rama_judicial import RamaJudicialAuctionSource
+
+    return RamaJudicialAuctionSource()
+
+
 def _auction_locator():
     from .auctions.locate import ManizalesAuctionLocator
 
@@ -77,6 +83,7 @@ def register(reg: Registry) -> None:
     reg.register(MARKET, ProviderKind.PARCEL_SOURCE, "cadastre", _parcels)
     reg.register(MARKET, ProviderKind.RASTER_SAMPLER, "landslide", _rasters)
     reg.register(MARKET, ProviderKind.AUCTION_SOURCE, "la_patria", _auctions)
+    reg.register(MARKET, ProviderKind.AUCTION_SOURCE, "rama_judicial", _rama_judicial)
     reg.register(MARKET, ProviderKind.GEOCODER, "auction_locator", _auction_locator)
     reg.register(MARKET, ProviderKind.LISTING_SOURCE, "manual_csv", _manual_listings)
     reg.register(MARKET, ProviderKind.GEOCODER, "listing_locator", _listing_locator)

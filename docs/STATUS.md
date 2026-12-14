@@ -95,3 +95,11 @@ Known gaps / next: urban landslide rasters (U-4/U-5) not queryable yet; road-pla
 - Fincaraíz: robots.txt allows listing paths, terms forbid scraping/bots → automated connector not built; owner decision pending (options in SOURCES.md).
 - Listings: migration 0007 (`listing_detail`), `core/listings` (store, price history and drops, cross-source match, parser-break check), manual CSV source, `GET /listings`, viewer layer "Anuncios (precio pedido)" with type and price filters, price per m², price history and possible duplicates. No real listings loaded yet.
 - Stubs: e-mail alerts (needs a dedicated mailbox) and Properati historical dataset (needs Kaggle/BigQuery access).
+
+**2026-12-14 — Rama Judicial auction source + data roadmap.**
+
+- New auction source `rama_judicial` (`adapters/co_manizales/auctions/rama_judicial.py`): Publicaciones Procesales list (Caldas, Remates) → detail → PDFs → text (`core/extract/pdf.py`, `pypdf`) → existing rule extractor + redaction. OECM rolling index handled (rows + OneDrive notice links). `PoliteFetcher.get_bytes` added for binary files.
+- CLI: `python -m core.auctions.cli ingest --market co_manizales --days 14 --source rama_judicial`; unreadable files listed in `inbox/auctions/unreadable_rj_pubproc_<date>.json`. Weekly Windows task script now runs both sources.
+- Tests: 7 new (mocked portal end-to-end, personal-data check with fictitious names, PDF text/links, bookmarklet row). **Not yet run live**: hosts unreachable from the cloud; first run on the Lenovo pending (needs `uv pip install pypdf` / `uv sync`).
+- Listings: "Copiar anuncio a SIG" bookmarklet (`/tools/bookmarklet.html` on the local viewer).
+- `docs/DATA_ROADMAP.md`: data to deepen the potential analysis and portal routes.
