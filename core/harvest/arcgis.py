@@ -160,14 +160,18 @@ class ArcGISClient:
         """Return ``/layers?f=json`` of a MapServer service (layers + tables, with fields)."""
         return self.get_json(f"{service}/MapServer/layers", {"f": "json"})
 
-    def layer_info(self, service: str, layer_id: int) -> dict[str, Any]:
-        """Return the metadata of one layer."""
-        return self.get_json(f"{service}/MapServer/{layer_id}", {"f": "json"})
+    def layer_info(
+        self, service: str, layer_id: int, *, server: str = "MapServer"
+    ) -> dict[str, Any]:
+        """Return the metadata of one layer (``server`` = MapServer or FeatureServer)."""
+        return self.get_json(f"{service}/{_server(server)}/{layer_id}", {"f": "json"})
 
-    def count(self, service: str, layer_id: int, where: str = "1=1") -> int:
+    def count(
+        self, service: str, layer_id: int, where: str = "1=1", *, server: str = "MapServer"
+    ) -> int:
         """Return the number of records matching ``where``."""
         data = self.get_json(
-            f"{service}/MapServer/{layer_id}/query",
+            f"{service}/{_server(server)}/{layer_id}/query",
             {"where": where, "returnCountOnly": "true", "f": "json"},
         )
         return int(data["count"])
@@ -184,6 +188,7 @@ class ArcGISClient:
         page_size: int = 1000,
         return_geometry: bool = True,
         max_pages: int = 10_000,
+        server: str = "MapServer",
     ) -> Iterator[dict[str, Any]]:
         """Yield GeoJSON features (EPSG:4326) page by page.
 
@@ -193,7 +198,7 @@ class ArcGISClient:
         """
         check_out_fields(out_fields)
         if order_by is None:
-            order_by = object_id_field(self.layer_info(service, layer_id))
+            order_by = object_id_field(self.layer_info(service, layer_id, server=server))
         fmt = "geojson"
         offset = 0
         for _ in range(max_pages):
@@ -207,7 +212,7 @@ class ArcGISClient:
                 "outSR": 4326,
                 "f": fmt,
             }
-            path = f"{service}/MapServer/{layer_id}/query"
+            path = f"{service}/{_server(server)}/{layer_id}/query"
             try:
                 data = self.get_json(path, params)
             except HarvestError as exc:
@@ -259,6 +264,13 @@ class ArcGISClient:
             if not rows or (len(rows) < page_size and not data.get("exceededTransferLimit")):
                 return
             offset += len(rows)
+
+
+def _server(server: str) -> str:
+    """Validate the ArcGIS service type used in a URL path."""
+    if server not in ("MapServer", "FeatureServer"):
+        raise ValueError(f"unsupported ArcGIS service type {server!r}")
+    return server
 
 
 def object_id_field(layer: dict[str, Any]) -> str:

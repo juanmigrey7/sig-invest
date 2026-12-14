@@ -5,7 +5,8 @@
 #   key          stable id used in the database (layer_key)
 #   service      path under services_root (MapServer)
 #   layer_id     ArcGIS layer id
-#   theme        zoning | land_class | risk | protection | road_plan | boundary | value_capture
+#   theme        zoning | land_class | risk | protection | road_plan | boundary | value_capture | context
+#   server       MapServer (default) | FeatureServer (hosted layers)
 #   plan         official map code in the POT (Acuerdo 0958 de 2017) when known
 #   fields       explicit outFields allow-list (never "*"; never personal fields)
 #   class_field  attribute holding the local class (mapped through vocab.yaml)
@@ -280,6 +281,64 @@ layers:
     plan: U4-A
     fields: [OBJECTID, Proceso, Amenaza]
     class_field: Amenaza
+
+  # --- Context layers for zone scoring (step 1 of "Explorar zonas", 2026-12-14) ------------
+  # Paths come from the live queries of the validation-lot analysis (2026-12-12/13). Field lists
+  # are minimal and must be checked against /<layer>?f=json on the owner's machine before the
+  # first ingest (fields[0] must be the object-id field). Never add name/contractor fields.
+  - key: mzl.ctx.land_value_zones
+    service: PLANEACION/AEPE_MASORA_m2_ZonasHomogeneasEconomicas
+    layer_id: 0
+    title: Zonas homogéneas económicas (valor catastral del suelo por m², 2022-2026)
+    theme: context
+    fields: [OBJECTID, codigo_zona_geoeconomica, valor_metro_2022, valor_metro_2023, valor_metro_2024, valor_metro_2025, valor_metro_2026]
+    fixed_class: ZONA HOMOGENEA ECONOMICA
+    legal_act: "MASORA (gestor catastral) - avalúo catastral; not market value"
+    note: Fiscal land value per m2 by zone; used for market level and 2022->2026 momentum.
+
+  - key: mzl.ctx.licensing_2023
+    service: Hosted/REPORTE_ACTUACIONES_CURADURIAS_08ago2023
+    server: FeatureServer
+    layer_id: 0
+    title: Actuaciones de las curadurías urbanas (reporte 8-ago-2023)
+    theme: context
+    fields: [OBJECTID]
+    fixed_class: ACTUACION CURADURIA
+    note: Only geometry + id are read (applicant names would be personal data). Proxy of developer activity.
+
+  - key: mzl.ctx.public_works_2025
+    service: Hosted/PROYECTOS_ALCALDIA_DE_MANIZALES_15may2025
+    server: FeatureServer
+    layer_id: 0
+    title: Proyectos de la Alcaldía de Manizales (15-may-2025)
+    theme: context
+    fields: [OBJECTID]
+    fixed_class: PROYECTO ALCALDIA
+    note: Snapshot of May 2025; later works are not included (SECOP feed is Phase 5).
+
+  - key: mzl.ctx.equipment
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 84
+    title: Equipamientos colectivos existentes
+    theme: context
+    fields: [OBJECTID]
+    fixed_class: EQUIPAMIENTO EXISTENTE
+
+  - key: mzl.ctx.equipment_proposed
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 85
+    title: Equipamientos colectivos propuestos
+    theme: context
+    fields: [OBJECTID]
+    fixed_class: EQUIPAMIENTO PROPUESTO
+
+  - key: mzl.ctx.cable
+    service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
+    layer_id: 131
+    title: Cable aéreo (líneas y estaciones)
+    theme: context
+    fields: [OBJECTID]
+    fixed_class: CABLE AEREO
 
   # --- Cadastre: 2022_WEB ------------------------------------------------------------------
   - key: mzl.cad.urban_parcels
