@@ -6,6 +6,8 @@ Create Date: 2026-12-14
 
 Note: revision 0008 (sites) lives on another branch. Whichever of the two is merged second
 must point its ``down_revision`` at the other so that the history keeps a single head.
+Statements are idempotent so the tables can be created ahead of the merge (on the owner's
+machine, without moving the shared database's alembic version) and the upgrade still passes.
 """
 
 from alembic import op
@@ -17,7 +19,7 @@ depends_on = None
 
 UPGRADE = [
     """
-    CREATE TABLE sig.zone_run (
+    CREATE TABLE IF NOT EXISTS sig.zone_run (
         id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         market        text NOT NULL,
         started_at    timestamptz NOT NULL DEFAULT now(),
@@ -32,9 +34,9 @@ UPGRADE = [
         error         text
     )
     """,
-    "CREATE INDEX zone_run_market ON sig.zone_run (market, started_at DESC)",
+    "CREATE INDEX IF NOT EXISTS zone_run_market ON sig.zone_run (market, started_at DESC)",
     """
-    CREATE TABLE sig.zone_cell (
+    CREATE TABLE IF NOT EXISTS sig.zone_cell (
         run_id        uuid NOT NULL REFERENCES sig.zone_run(id) ON DELETE CASCADE,
         cell_key      text NOT NULL,
         market        text NOT NULL,
@@ -47,9 +49,9 @@ UPGRADE = [
         PRIMARY KEY (run_id, cell_key)
     )
     """,
-    "CREATE INDEX zone_cell_geom ON sig.zone_cell USING gist (geom)",
+    "CREATE INDEX IF NOT EXISTS zone_cell_geom ON sig.zone_cell USING gist (geom)",
 ]
-DOWNGRADE = ["DROP TABLE sig.zone_cell", "DROP TABLE sig.zone_run"]
+DOWNGRADE = ["DROP TABLE IF EXISTS sig.zone_cell", "DROP TABLE IF EXISTS sig.zone_run"]
 
 
 def upgrade() -> None:
