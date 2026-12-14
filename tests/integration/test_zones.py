@@ -314,3 +314,27 @@ def test_missing_study_area_fails_cleanly(database_url: str) -> None:
         st = conn.execute(text("SELECT status FROM sig.zone_run WHERE market = 'zz_nothing_here'"))
         assert st.scalar_one() == "failed"
         conn.execute(text("DELETE FROM sig.zone_run WHERE market = 'zz_nothing_here'"))
+
+
+def test_attribute_mean_on_point_layer(database_url: str) -> None:
+    """A point layer (one centroid per parcel with a zone value) averages the points per cell."""
+    from core.zones.build import _attr_mean
+
+    engine = create_engine(database_url)
+    cfg = load_zone_config(ManizalesInfo.zones_file)
+    ind = next(i for i in cfg.indicators if i.key == "land_value_2026")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TEMP TABLE _zc (key text, land geometry, g geometry)"))
+        conn.execute(
+            text("INSERT INTO _zc VALUES ('a', ST_GeomFromText(:w), ST_GeomFromText(:w))"),
+            {"w": _box(0, 0, 100, 100)},
+        )
+        conn.execute(text("CREATE TEMP TABLE _l (v text, v2 text, gm geometry)"))
+        for x, v, v2 in [(10, "100", "50"), (20, "300", "100"), (500, "900", "1")]:
+            conn.execute(
+                text("INSERT INTO _l VALUES (:v, :v2, ST_MakePoint(:x, 10))"),
+                {"v": v, "v2": v2, "x": x},
+            )
+        assert _attr_mean(conn, ind, growth=False) == {"a": {"value": 200}}
+        assert _attr_mean(conn, ind, growth=True) == {"a": {"value": 1.5}}
+        conn.execute(text("DROP TABLE _zc, _l"))

@@ -291,10 +291,13 @@ layers:
     layer_id: 0
     title: Zonas homogéneas económicas (valor catastral del suelo por m², 2022-2026)
     theme: context
-    fields: [OBJECTID, codigo_zona_geoeconomica, valor_metro_2022, valor_metro_2023, valor_metro_2024, valor_metro_2025, valor_metro_2026]
+    fields: [OBJECTID, codigo_zona_geoeconomica, PH, valor_metro_2022, valor_metro_2023, valor_metro_2024, valor_metro_2025, valor_metro_2026]
     fixed_class: ZONA HOMOGENEA ECONOMICA
     legal_act: "MASORA (gestor catastral) - avalúo catastral; not market value"
-    note: Fiscal land value per m2 by zone; used for market level and 2022->2026 momentum.
+    note: >-
+      Verified 2026-12-14: layer 0 is a POINT layer (one centroid per urban parcel, ~83k, PH
+      units included) carrying the zone code and value per m2; the service has no zone
+      polygons. Zone indicators average the points that fall in each cell.
 
   - key: mzl.ctx.licensing_2023
     service: Hosted/REPORTE_ACTUACIONES_CURADURIAS_08ago2023
@@ -302,7 +305,7 @@ layers:
     layer_id: 0
     title: Actuaciones de las curadurías urbanas (reporte 8-ago-2023)
     theme: context
-    fields: [OBJECTID]
+    fields: [objectid, fecha, numero_licencias]
     fixed_class: ACTUACION CURADURIA
     note: Only geometry + id are read (applicant names would be personal data). Proxy of developer activity.
 
@@ -312,7 +315,7 @@ layers:
     layer_id: 0
     title: Proyectos de la Alcaldía de Manizales (15-may-2025)
     theme: context
-    fields: [OBJECTID]
+    fields: [objectid, f_5_tipo_de_proyecto, f_17_estado_del_proyecto, f_25_porcentaje_de_avance]
     fixed_class: PROYECTO ALCALDIA
     note: Snapshot of May 2025; later works are not included (SECOP feed is Phase 5).
 
@@ -321,24 +324,28 @@ layers:
     layer_id: 84
     title: Equipamientos colectivos existentes
     theme: context
-    fields: [OBJECTID]
+    fields: [OBJECTID, EQUIPAMIEN, PROPIEDAD]
     fixed_class: EQUIPAMIENTO EXISTENTE
 
   - key: mzl.ctx.equipment_proposed
     service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
     layer_id: 85
-    title: Equipamientos colectivos propuestos
+    title: Equipamientos de servicios urbano básico (plano U-12)
     theme: context
-    fields: [OBJECTID]
+    fields: [OBJECTID, EQUIPAMIEN, PROPIEDAD]
     fixed_class: EQUIPAMIENTO PROPUESTO
+    note: >-
+      Verified 2026-12-14: same 523 features, ids and categories as layer 84, so it is NOT a
+      layer of proposed equipment. Kept for traceability; its zone indicator has weight 0.
 
   - key: mzl.ctx.cable
     service: 20_WEB/2020_consulta_POT_urbano_web_v10_2
     layer_id: 131
     title: Cable aéreo (líneas y estaciones)
     theme: context
-    fields: [OBJECTID]
+    fields: [OBJECTID_1, estado]
     fixed_class: CABLE AEREO
+    note: Plano U-22, 16 axis segments; estado = ACTUAL | PROPUESTA. Object-id field is OBJECTID_1.
 
   # --- Cadastre: 2022_WEB ------------------------------------------------------------------
   - key: mzl.cad.urban_parcels

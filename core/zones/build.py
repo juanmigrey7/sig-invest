@@ -145,8 +145,15 @@ def _zoning_score(conn: Connection, ind: Indicator) -> dict[str, dict[str, Any]]
 def _attr_mean(conn: Connection, ind: Indicator, growth: bool) -> dict[str, dict[str, Any]]:
     num: dict[str, float] = defaultdict(float)
     den: dict[str, float] = defaultdict(float)
+    # Point layers (e.g. one centroid per parcel carrying a zone value) have no area: each
+    # point then weighs 1, so the cell value is the plain mean of the points inside it.
+    points = bool(
+        conn.execute(
+            text("SELECT COALESCE(bool_and(ST_Dimension(gm) = 0), false) FROM _l")
+        ).scalar_one()
+    )
     for r in _area_rows(conn):
-        a = r.a or 0.0
+        a = 1.0 if points else (r.a or 0.0)
         cur = _num(r.v)
         if growth:
             old = _num(r.v2)
@@ -519,8 +526,8 @@ def build_zones(
             )
             conn.execute(
                 text(
-                    "UPDATE sig.zone_run SET status = :s, finished_at = now(), n_cells = :n, "
-                    "notes = CAST(:notes AS jsonb) WHERE id = :id"
+                    "UPDATE sig.zone_run SET status = :s, finished_at = clock_timestamp(), "
+                    "n_cells = :n, notes = CAST(:notes AS jsonb) WHERE id = :id"
                 ),
                 {
                     "s": "partial" if notes else "ok",
@@ -533,7 +540,7 @@ def build_zones(
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "UPDATE sig.zone_run SET status = 'failed', finished_at = now(), "
+                    "UPDATE sig.zone_run SET status = 'failed', finished_at = clock_timestamp(), "
                     "error = :e WHERE id = :id"
                 ),
                 {"e": f"{type(exc).__name__}: {exc}"[:2000], "id": run_id},
