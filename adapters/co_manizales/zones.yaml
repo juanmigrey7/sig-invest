@@ -259,6 +259,12 @@ profiles:
 default_profile: desarrollar
 
 classes:
+  # First real run (2026-12-14): with fixed thresholds (green >= 60) half of the city was
+  # green, so the colour classes are relative: green = best 15 % of the zones for the chosen
+  # profile, yellow = down to the median, red = the lower half.
+  mode: rank
+  green_top: 0.15
+  yellow_top: 0.5
   green: 60
   yellow: 40
   min_confidence: 0.5

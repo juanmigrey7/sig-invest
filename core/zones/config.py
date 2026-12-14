@@ -120,10 +120,18 @@ class Profile(BaseModel):
 
 
 class Classes(BaseModel):
-    """Traffic-light thresholds on the 0-100 zone index."""
+    """Traffic-light rule on the 0-100 zone index.
 
+    ``absolute``: green >= ``green``, yellow >= ``yellow``. ``rank``: green = best
+    ``green_top`` share of the scored cells, yellow = down to ``yellow_top`` (percentile scores
+    cluster around 50-70, so fixed thresholds can paint half the city green).
+    """
+
+    mode: Literal["absolute", "rank"] = "absolute"
     green: float = 60.0
     yellow: float = 40.0
+    green_top: float = 0.15
+    yellow_top: float = 0.5
     min_confidence: float = 0.5
 
 

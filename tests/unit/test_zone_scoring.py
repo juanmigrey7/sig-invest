@@ -118,3 +118,16 @@ def test_indicator_validation() -> None:
         scores={"development": 100},
     )
     assert ind.attribute_sql() == "z.treatment"
+
+
+def test_rank_classes_paint_only_the_top_green() -> None:
+    from core.zones.config import Classes
+    from core.zones.scoring import rank_classes
+
+    cls = Classes(mode="rank", green_top=0.2, yellow_top=0.5)
+    res = {f"c{i}": {"score": 50 + i, "confidence": 0.9} for i in range(10)}
+    res["weak"] = {"score": 99, "confidence": 0.1}
+    out = rank_classes(res, cls)
+    assert [k for k, v in out.items() if v == "green"] == ["c8", "c9"]
+    assert sum(v == "yellow" for v in out.values()) == 3
+    assert out["weak"] == "insufficient"

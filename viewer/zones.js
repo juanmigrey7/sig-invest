@@ -24,9 +24,9 @@ const KIND_ES = { apartment: "Apartamento", house: "Casa", lot: "Lote", farm: "P
 const term = (t) => TERM_ES[t] || t;
 const CLASS_ES = { green: "verde", yellow: "amarillo", red: "rojo", insufficient: "gris" };
 const CLASS_TEXT = {
-  green: "Zona atractiva para este perfil",
+  green: "Entre las mejores zonas de la ciudad para este perfil",
   yellow: "Zona intermedia: revise los pilares débiles",
-  red: "Zona poco atractiva para este perfil",
+  red: "En la mitad baja de la ciudad para este perfil",
   insufficient: "Datos insuficientes para calificar con confianza",
 };
 
@@ -82,6 +82,16 @@ function recompute() {
     f.properties._ioz = r;
     f.properties._class = classOf(r);
     f.properties._pass = passes(f);
+  }
+  const c = zs.cfg.classes;
+  if (c.mode === "rank") { // green = best share of the city for this profile (scoring.py)
+    const valid = zs.cells.filter((f) => f.properties._class !== "insufficient")
+      .sort((a, b) => b.properties._ioz.score - a.properties._ioz.score);
+    valid.forEach((f, i) => {
+      const frac = i / valid.length;
+      f.properties._class = frac < c.green_top ? "green" : (frac < c.yellow_top ? "yellow" : "red");
+      f.properties._rank = i + 1;
+    });
   }
 }
 
@@ -153,14 +163,18 @@ function renderCard() {
   const c = zs.card;
   if (!c) return;
   const r = zoneIndex(c.pillars, zs.weights);
-  const cls = classOf(r);
+  const cell = zs.cells.find((f) => f.properties.key === c.key);
+  const cls = cell ? cell.properties._class : classOf(r);
+  const nValid = zs.cells.filter((f) => f.properties._rank).length;
+  const rankTxt = cell && cell.properties._rank
+    ? ` · puesto ${cell.properties._rank} de ${nValid}` : "";
   const prof = zs.cfg.profiles[zs.profile];
   const tuned = prof && Object.entries(prof.weights).some(([k, w]) => zs.weights[k] !== w);
   const totalW = Object.values(zs.weights).reduce((a, b) => a + Math.max(0, b), 0) || 1;
   let html = `<div class="semaforo ${CLASS_ES[cls]}">
       <span class="dot"></span><div><b>${r.score == null ? "Sin calificación" : `${Math.round(r.score)} / 100`}</b>
       · ${esc(CLASS_TEXT[cls])}<br><span class="muted">Perfil: ${esc(prof ? prof.label : "personalizado")}${tuned ? " (ajustado)" : ""} ·
-      confianza ${Math.round(r.confidence * 100)} % · ${Number(c.land_area_m2 / 10000).toLocaleString("es-CO", { maximumFractionDigits: 1 })} ha</span></div></div>`;
+      confianza ${Math.round(r.confidence * 100)} %${rankTxt} · ${Number(c.land_area_m2 / 10000).toLocaleString("es-CO", { maximumFractionDigits: 1 })} ha</span></div></div>`;
   html += "<h3>Por qué tiene esta nota</h3><div class=\"pillars\">";
   for (const [k, pil] of Object.entries(zs.cfg.pillars)) {
     const p = c.pillars[k] || {};

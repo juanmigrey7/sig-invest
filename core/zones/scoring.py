@@ -123,6 +123,29 @@ def classify(score: float | None, confidence: float, classes: Classes) -> str:
     return "red"
 
 
+def rank_classes(results: Mapping[str, Mapping[str, Any]], classes: Classes) -> dict[str, str]:
+    """Rank-mode classes: share of the scored, confident cells that each cell beats."""
+    valid = sorted(
+        (
+            (float(r["score"]), k)
+            for k, r in results.items()
+            if r.get("score") is not None
+            and float(r.get("confidence") or 0) >= classes.min_confidence
+        ),
+        reverse=True,
+    )
+    out = {k: "insufficient" for k in results}
+    n = len(valid)
+    for i, (_, k) in enumerate(valid):
+        frac = i / n
+        out[k] = (
+            "green"
+            if frac < classes.green_top
+            else ("yellow" if frac < classes.yellow_top else "red")
+        )
+    return out
+
+
 def score_cells(
     cfg: ZoneConfig, raw: Mapping[str, Mapping[str, Mapping[str, Any]]]
 ) -> dict[str, dict[str, Any]]:
@@ -152,6 +175,11 @@ def score_cells(
             r["class"] = classify(r["score"], float(r["confidence"] or 0), cfg.classes)
             ioz[name] = r
         out[cell] = {"scores": scores, "pillars": pillars, "ioz": ioz}
+    if cfg.classes.mode == "rank":
+        for name in cfg.profiles:
+            ranked = rank_classes({c: v["ioz"][name] for c, v in out.items()}, cfg.classes)
+            for c, cls in ranked.items():
+                out[c]["ioz"][name]["class"] = cls
     return out
 
 
