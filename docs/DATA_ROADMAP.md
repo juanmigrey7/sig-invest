@@ -66,6 +66,7 @@ See the module docstring of `adapters/co_manizales/auctions/rama_judicial.py` an
 `docs/SOURCES.md` (`rj_pubproc`). Summary: the portal list (Caldas, type "Remates", 504
 publications since 2024-05-14, Manizales 167) → each publication's PDFs → text with `pypdf`;
 the Oficina de Ejecución Civil Municipal de Manizales publishes one rolling index whose rows
-link to each notice PDF on the office's OneDrive. Scanned PDFs and files that do not download as
-PDF go to a manual queue (`inbox/auctions/unreadable_*.json`) instead of being guessed. The
+link to each notice PDF on the office's OneDrive, whose robots.txt disallows bots: those notices are
+listed for manual download into `data/avisos_manual/` (read by `--source avisos_manual`). Scanned PDFs
+and files that are not PDF go to a manual queue (`inbox/auctions/unreadable_*.json`) instead of being guessed. The
 office's case-file viewer requires a personal user and is not automated.

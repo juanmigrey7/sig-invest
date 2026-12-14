@@ -29,7 +29,11 @@ The office's own site (``manizales.ramajudicial.gov.co/publicaciones/``, formerl
 login with a user the office issues on request; it is NOT automated here (personal account).
 
 robots.txt (2026-12-14): publicacionesprocesales allows everything (``Disallow:`` empty);
-etbcsj-my.sharepoint.com has none (404). Politeness: ``PoliteFetcher`` (>= 10 s between
+etbcsj-my.sharepoint.com answers ``User-Agent: * / Disallow: /``, so the OneDrive notices
+are NEVER downloaded by this code: each one goes to the manual queue (``unreadable``) with
+its radicado, auction date and the file name to save it as; the owner downloads it in a
+browser into ``data/avisos_manual/`` and ``manual_notices.ManualNoticesSource`` reads it.
+Politeness: ``PoliteFetcher`` (>= 10 s between
 requests, cache under ``data/raw/web/``, stop on 403/429/captcha). Notices carry personal
 data (parties' names and ID numbers, sequestration agents' phones): the raw PDF stays in the
 local cache only; records keep company plaintiffs and redacted text (see ``extract.redact``).
@@ -40,9 +44,10 @@ from __future__ import annotations
 import html
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
-from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 
 from core.auctions.records import AuctionRecord
 from core.extract.pdf import PdfText, is_pdf, pdf_text
@@ -225,17 +230,49 @@ def notice_links(links: list[str]) -> list[str]:
     return out
 
 
-def sharepoint_download_url(share_url: str) -> str:
-    """Direct-download form of an anonymous SharePoint share link (``download=1``).
+MANUAL_DIR = "data/avisos_manual"
+MANUAL_REASON = (
+    f"download manually into {MANUAL_DIR} "
+    f"(robots.txt of {SHAREPOINT_HOST} disallows automated access)"
+)
 
-    UNVERIFIED from a script until the first run on the owner's machine: if SharePoint
-    answers with its HTML viewer instead of the PDF, the notice is routed to the manual
-    queue (``unreadable``) with the link, never retried with other tricks.
+
+def manual_file_name(row: IndexRow) -> str:
+    """Name to save an OECM notice as: ``MMDD-<radicado>.pdf`` (the office's own scheme)."""
+    return f"{row.auction_on:%m%d}-{row.radicado}.pdf"
+
+
+# Wording that only an auction notice carries (matched on accent-free uppercase text).
+_AUCTION_CUE = re.compile(
+    r"\b(?:AVISO|AVISOS|CARTEL|DILIGENCIA|AUDIENCIA|LICITACION)\s+(?:PUBLICA\s+)?DE\s+REMATE\b"
+    r"|\bFECHA\s+(?:Y\s+HORA\s+)?DE(?:L|\s+LA)?\s+(?:DILIGENCIA\s+DE\s+)?REMATE\b"
+    r"|\bBASE\s+(?:DEL|DE\s+LA|PARA\s+EL)\s+(?:REMATE|LICITACION)\b"
+)
+
+
+def _fold(text: str) -> str:
+    return "".join(
+        c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)
+    ).upper()
+
+
+def has_auction_cue(text: str) -> bool:
+    """True when the text uses auction-notice wording (AVISO DE REMATE, FECHA DEL REMATE...)."""
+    return bool(_AUCTION_CUE.search(_fold(text)))
+
+
+def is_notice(text: str, rec: AuctionRecord) -> bool:
+    """Keep a document only if it reads like a notice or yields a radicado/appraisal/date.
+
+    Portal guides and infographics attached to publications have none of these and would
+    otherwise become empty records.
     """
-    parts = urlsplit(share_url)
-    query = [(k, v) for k, v in parse_qsl(parts.query) if k != "download"]
-    query.append(("download", "1"))
-    return urlunsplit(parts._replace(query=urlencode(query)))
+    return (
+        has_auction_cue(text)
+        or bool(rec.radicado)
+        or rec.appraisal is not None
+        or rec.auction_at is not None
+    )
 
 
 # ------------------------------------------------------------------------------- source
@@ -251,6 +288,7 @@ class Unreadable:
     reason: str
     radicado: str | None = None
     auction_on: str | None = None
+    save_as: str | None = None  # file name to use in data/avisos_manual/
 
 
 def dedup_key(n: ExtractedNotice, fallback: str) -> str:
@@ -366,6 +404,7 @@ class RamaJudicialAuctionSource:
     max_pages: int = 6
     delta: int = 50
     unreadable: list[Unreadable] = field(default_factory=list)
+    skipped_not_notice: int = 0
 
     source_id = "rj_pubproc"
     enabled = True
@@ -376,11 +415,12 @@ class RamaJudicialAuctionSource:
         url=INICIO,
         access_method=(
             "html list + PDF documents (robots-checked, >= 10 s between requests, cached); "
-            "OECM notices via the office's anonymous OneDrive links"
+            "OECM notices on OneDrive are listed for manual download (robots disallows bots)"
         ),
         terms_status=(
-            "official public notices (publicity of judicial acts); robots.txt allows all "
-            "(checked 2026-12-14); personal data dropped at parse time"
+            "official public notices (publicity of judicial acts); portal robots.txt allows "
+            "all, etbcsj-my.sharepoint.com disallows all (checked 2026-12-14); personal data "
+            "dropped at parse time"
         ),
         risk="low",
         market="co_manizales",
@@ -439,33 +479,47 @@ class RamaJudicialAuctionSource:
         rows = parse_oecm_index(pt.text)
         links = notice_links(pt.links)
         logger.info("OECM index %s: %s rows, %s notice links", doc.name, len(rows), len(links))
-        by_rad = {r.radicado: r for r in rows}
-        records: list[AuctionRecord] = []
+        # The notices live on OneDrive, whose robots.txt disallows bots: never fetched here.
+        # Each link goes to the manual queue with what the owner needs to download it.
         for k, link in enumerate(links):
-            guess = rows[k] if k < len(rows) and len(rows) == len(links) else None
-            read = self._read(sharepoint_download_url(link))
-            if isinstance(read, str):
+            row = rows[k] if k < len(rows) and len(rows) == len(links) else None
+            self.unreadable.append(
+                Unreadable(
+                    pub.article_id,
+                    doc.name,
+                    link,
+                    MANUAL_REASON,
+                    row.radicado if row else None,
+                    row.auction_on.isoformat() if row else None,
+                    manual_file_name(row) if row else None,
+                )
+            )
+        # rows without a matching link (counts differ): still list them for manual download
+        if len(rows) != len(links):
+            for row in rows:
                 self.unreadable.append(
                     Unreadable(
                         pub.article_id,
                         doc.name,
-                        link,
-                        read,
-                        guess.radicado if guess else None,
-                        guess.auction_on.isoformat() if guess else None,
+                        doc.url,
+                        MANUAL_REASON + "; link not paired, find it in the index PDF",
+                        row.radicado,
+                        row.auction_on.isoformat(),
+                        manual_file_name(row),
                     )
                 )
-                continue
-            rec = to_record(read.text, pub, f"{doc.name}#{k + 1}", link)
-            row = by_rad.get(rec.radicado or "") or guess
-            if row is not None:
-                rec = to_record(read.text, pub, f"{doc.name}#{k + 1}", link, index_row=row)
-            records.append(rec)
-        return records
+        return []
+
+    def _keep(self, text: str, rec: AuctionRecord, out: list[AuctionRecord]) -> None:
+        if is_notice(text, rec):
+            out.append(rec)
+        else:
+            self.skipped_not_notice += 1
 
     def collect(self, since: date, *, refresh: bool = True) -> list[AuctionRecord]:
         """Extracted, redacted records of the notices published since ``since``."""
         self.unreadable = []
+        self.skipped_not_notice = 0
         records: list[AuctionRecord] = []
         for pub in self.publications(since, refresh=refresh):
             for doc in self.documents(pub):
@@ -479,8 +533,13 @@ class RamaJudicialAuctionSource:
                 parts = split_notices(read.text)
                 for k, part in enumerate(parts):
                     name = doc.name if len(parts) == 1 else f"{doc.name}#{k + 1}"
-                    records.append(to_record(part, pub, name, doc.url))
-        logger.info("rj collected records=%s unreadable=%s", len(records), len(self.unreadable))
+                    self._keep(part, to_record(part, pub, name, doc.url), records)
+        logger.info(
+            "rj collected records=%s unreadable=%s skipped_not_notice=%s",
+            len(records),
+            len(self.unreadable),
+            self.skipped_not_notice,
+        )
         return records
 
 

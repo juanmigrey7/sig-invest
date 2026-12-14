@@ -61,9 +61,16 @@ def ingest(market: str, days: int, source_name: str = "la_patria") -> dict[str, 
         )
         closed = close_past_auctions(conn, market)
         finish_run(conn, run_id, "ok", n_new=stats.new)
+    # optional source hook, run only after the transaction committed (e.g. archive files)
+    on_stored = getattr(source, "on_stored", None)
+    moved = on_stored() if callable(on_stored) else None
     out = asdict(stats)
     out["closed"] = closed
     out["source"] = source_name
+    if hasattr(source, "skipped_not_notice"):
+        out["skipped_not_notice"] = source.skipped_not_notice
+    if moved is not None:
+        out["files_archived"] = len(moved)
     if unreadable:
         # files the parser could not read (scanned, not a PDF...): manual queue, local only
         INBOX.mkdir(parents=True, exist_ok=True)
@@ -174,7 +181,9 @@ def main(argv: list[str] | None = None) -> int:
     ing.add_argument("--market", required=True)
     ing.add_argument("--days", type=int, default=14)
     ing.add_argument(
-        "--source", default="la_patria", help="la_patria | rama_judicial (registered name)"
+        "--source",
+        default="la_patria",
+        help="la_patria | rama_judicial | avisos_manual (registered name)",
     )
     sl = sub.add_parser("shortlist")
     sl.add_argument("--market", required=True)

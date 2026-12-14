@@ -168,7 +168,7 @@ def test_parse_detail_prefers_documents_path() -> None:
     assert docs[0].url.startswith(rj.PORTAL + "/documents/6098902/")
 
 
-def test_index_rows_links_and_download_url() -> None:
+def test_index_rows_links_and_manual_name() -> None:
     rows = rj.parse_oecm_index("\n".join(INDEX_LINES))
     assert rows == [
         rj.IndexRow(date(2027, 1, 14), "17001400300120240096800"),
@@ -176,8 +176,7 @@ def test_index_rows_links_and_download_url() -> None:
     ]
     links = rj.notice_links(["https://manizales.ramajudicial.gov.co/publicaciones/", SP1, SP2, SP1])
     assert links == [SP1, SP2]
-    q = parse_qs(urlsplit(rj.sharepoint_download_url(SP1)).query)
-    assert q["download"] == ["1"] and q["e"] == ["x1"]
+    assert rj.manual_file_name(rows[0]) == "0114-17001400300120240096800.pdf"
 
 
 def test_pdf_text_reads_text_and_links() -> None:
@@ -270,15 +269,16 @@ def test_collect_end_to_end_with_mocked_portal(tmp_path: Path) -> None:
     )
     src = rj.RamaJudicialAuctionSource(fetcher=fetcher, max_pages=1)
     records = src.collect(date(2026, 11, 30))
-    keys = sorted(r.dedup_key for r in records)
-    assert keys == [
-        "rad:17001310300520190015000|100-12345",
-        "rad:17001400300120240096800|100-52780",
+    # OneDrive notices are never downloaded (robots.txt disallows): manual queue only
+    assert [r.dedup_key for r in records] == ["rad:17001310300520190015000|100-12345"]
+    assert not any("sharepoint" in s for s in seen)
+    assert [(u.url, u.radicado, u.save_as) for u in src.unreadable] == [
+        (SP1, "17001400300120240096800", "0114-17001400300120240096800.pdf"),
+        (SP2, "17001400300820250027700", "0119-17001400300820250027700.pdf"),
     ]
-    # the second OneDrive link answered with an HTML viewer: manual queue, not guessed
-    assert len(src.unreadable) == 1
-    u = src.unreadable[0]
-    assert u.url == SP2 and u.radicado == "17001400300820250027700"
-    assert "not a PDF" in u.reason
+    assert all(
+        u.reason.startswith("download manually into data/avisos_manual") for u in src.unreadable
+    )
+    assert src.skipped_not_notice == 0
     # the October publication is older than ``since``: its detail page was never requested
     assert not any("100000001" in s for s in seen)

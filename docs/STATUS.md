@@ -103,3 +103,9 @@ Known gaps / next: urban landslide rasters (U-4/U-5) not queryable yet; road-pla
 - Tests: 7 new (mocked portal end-to-end, personal-data check with fictitious names, PDF text/links, bookmarklet row). **Not yet run live**: hosts unreachable from the cloud; first run on the Lenovo pending (needs `uv pip install pypdf` / `uv sync`).
 - Listings: "Copiar anuncio a SIG" bookmarklet (`/tools/bookmarklet.html` on the local viewer).
 - `docs/DATA_ROADMAP.md`: data to deepen the potential analysis and portal routes.
+
+**2026-12-14 — Rama Judicial first live run + manual OneDrive route.**
+
+- First live run on the owner's laptop. Fixes: Windows-safe inbox file names, `cryptography` for AES PDFs, robots.txt honoured with CRLF on Windows.
+- OneDrive notices (OECM) are never downloaded: manual queue with `save_as` names; new source `avisos_manual` reads `data/avisos_manual/*.pdf` (date + radicado from `MMDD-<radicado>.pdf`) and archives them to `procesados/` after storage.
+- Not-a-notice filter (`skipped_not_notice`); 19 empty records removed (audited, backed up).
