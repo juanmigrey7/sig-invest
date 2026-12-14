@@ -82,3 +82,19 @@ Notes: U-4/U-5 urban landslide hazard/risk are rasters (UNVERIFIED as vectors). 
 - Status (2026-12-13): **automation blocked by site terms; permission request pending; manual import active.** No automated crawler will be built or run, whatever option is chosen, until Fincaraíz gives written permission.
 - Background: per the brief and CLAUDE.md §3.3, the automated connector was **not built**. Options for the owner: (a) keep Fincaraíz manual only (he copies facts of listings he finds into `data/listings/manual.csv`, imported by `python -m core.listings.cli import --market co_manizales`); (b) e-mail alerts from saved searches (user-initiated, later step); (c) ask Fincaraíz for written permission / a data agreement; (d) accept the risk and run a very low-rate crawler (not recommended).
 - Raw copies kept privately in `data/raw/fincaraiz_terms/` (gitignored).
+
+## Context layers for zone scoring (catalogued 2026-12-14, first ingest pending on the owner's machine)
+
+Same server and rules as the catalogue above. Only the object id (and, for land values, the zone code and value per year) is requested; geometry is used for counts and distances. Field lists are minimal and must be confirmed against each layer's `?f=json` before the first ingest (UNVERIFIED until then).
+
+| key | what | path | used for |
+|---|---|---|---|
+| `mzl.ctx.land_value_zones` | Zonas homogéneas económicas, valor catastral del suelo por m² 2022-2026 (MASORA) | `PLANEACION/AEPE_MASORA_m2_ZonasHomogeneasEconomicas/MapServer/0` | Market level (2026) and momentum (2022→2026). Fiscal value, not market value |
+| `mzl.ctx.licensing_2023` | Actuaciones de curadurías (reporte 8-ago-2023) | `Hosted/REPORTE_ACTUACIONES_CURADURIAS_08ago2023/FeatureServer/0` | Developer activity within 500 m |
+| `mzl.ctx.public_works_2025` | Proyectos de la Alcaldía (15-may-2025) | `Hosted/PROYECTOS_ALCALDIA_DE_MANIZALES_15may2025/FeatureServer/0` | Public works within 1 km |
+| `mzl.ctx.equipment` | Equipamientos colectivos existentes (POT) | `20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/84` | Services within 500 m |
+| `mzl.ctx.equipment_proposed` | Equipamientos propuestos (POT) | `20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/85` | Planned services within 1 km |
+| `mzl.ctx.cable` | Cable aéreo | `20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/131` | Distance to the cable |
+
+Paths come from the live queries of the validation-lot analysis (2026-12-12/13, `lotes/METODO_ANALISIS_LOTE.md`).
+

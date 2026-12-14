@@ -95,3 +95,13 @@ Known gaps / next: urban landslide rasters (U-4/U-5) not queryable yet; road-pla
 - Fincaraíz: robots.txt allows listing paths, terms forbid scraping/bots → automated connector not built; owner decision pending (options in SOURCES.md).
 - Listings: migration 0007 (`listing_detail`), `core/listings` (store, price history and drops, cross-source match, parser-break check), manual CSV source, `GET /listings`, viewer layer "Anuncios (precio pedido)" with type and price filters, price per m², price history and possible duplicates. No real listings loaded yet.
 - Stubs: e-mail alerts (needs a dedicated mailbox) and Properati historical dataset (needs Kaggle/BigQuery access).
+
+**2026-12-14 — "Explorar zonas" (zone scoring, step 1).**
+
+- `core/zones`: hexagon grid (`ST_HexagonGrid`, 150 m edge, EPSG:9377) over the urban perimeter; ten generic indicator kinds (area-weighted category score, numeric mean and growth of a layer attribute, share covered by layers, counts and distance to features, vacant/underused parcel share and count, auctions/listings inside, raster class at a point); percentile scores; five pillars; four profiles; audit log on change.
+- `adapters/co_manizales/zones.yaml`: 19 indicators (4 informative); six new context layers in `layers.yaml` (two of them on ArcGIS FeatureServer; harvester now supports it).
+- Migration `0009` (`zone_run`, `zone_cell`). CLI: `python -m core.zones.cli build --market co_manizales [--skip-rasters]`.
+- API: `GET /zones/config`, `GET /zones`, `GET /zones/{cell}`. Viewer: "Explorar zonas" panel (profile, five weight sliders, minimum confidence and safety, vacant-lot filter, basic/advanced card, Top 10), open directly with `/?zonas=1`.
+- Sandbox checks: ruff + 120 tests green (synthetic town fixture), viewer rendered with Playwright on the synthetic run.
+- Pending on the owner's machine: ingest the six context layers (fields to verify against each layer's `?f=json`), list `destino_economico` values for the vacant rule, first real run (raster sampling ~1 request per cell).
+
