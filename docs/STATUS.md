@@ -109,3 +109,13 @@ What the owner asked: "señalar y trazar un predio desde una integración como l
 - Slope layer D-2B (POT layer 230) added as a sampled raster; its class attribute name is UNVERIFIED (matched as any `*.Clase`).
 - Verified in a Linux sandbox (PostGIS 3.4): 114 tests pass; the validation lot drawn as a polygon reproduces the manual numbers (8,088 m² restricted, 4,915 m² free) and the residual model gives 544 k COP/m² gross base / 290 k PV, as in the manual model. Viewer exercised with Playwright (KML import, hand drawing, report, printable page); no JS errors.
 - Not yet verified on the Lenovo: live queries (slope attribute, context service paths) against the municipal server, which is unreachable from the sandbox.
+
+**2026-12-14 — Speletia validation case with the owner's topographic survey (DWG) + independent evaluator.**
+
+- DWG → DXF with LibreDWG 0.15; new market-agnostic `core/site/survey.py` (read TIN/contours/boundaries/labels, 1 m DEM, slope classes, slope polygons, GeoJSON, OBJ for Blender) and `core/site/survey_cli.py` (creates sites for the surveyed boundary and the cadastral parcel, runs the live area analysis, adds a `survey` block to each report).
+- Survey lot "El Trébol" 7,760 m² vs cadastral 13,003 m² (overlap ≈ 7,138 m²). Survey lot: 32.6 % restricted (POT), median slope 60 %, free land below 100 % slope 4,826 m², below 50 % only 1,393 m².
+- Evaluator (option A, assisted mode): `agents/evaluator/` (GUIDE.md, rubric.yaml, output_schema.json, dossier.py). Dossier → separate Claude session → `inbox/evaluations/done/evaluation_<id>.json`. The first run caught a mis-derived market price in the evidence file (Milán 170 is 6.2–8.1 M/m², not 6.1–6.8); corrected and re-run.
+- Interactive page (map with slopes/restrictions/both boundaries, 3D terrain, slope bars, zoning and risk, live context, market evidence, residual simulator, evaluator verdict): built by `scripts/site/export_lot_page.py` into `data/spelettia/page/` and published as a private artifact.
+- Blender: `scripts/blender/import_lot.py` loads `terrain.obj` + boundary outlines.
+- Tests: `tests/unit/test_survey.py` (synthetic plane slope, gaps, DXF round trip, OBJ, reprojection).
+- Pending: owner to confirm the legal boundary; AN 8 ficha indices; developer price list for Milán 170; soil study.

@@ -1,0 +1,44 @@
+# Scoring rubric of the independent lot evaluator (agents/evaluator/GUIDE.md).
+# Each dimension: 0-10, 10 = best for the investor (for risks, 10 = lowest risk).
+# Weights sum to 1. The overall score is the weighted mean; the verdict also depends on
+# "deal breakers" (any dimension <= 2 with high confidence forces at most "no invertir aún").
+version: 1
+dimensions:
+  - key: title_boundary
+    title: "Título y linderos"
+    weight: 0.15
+    asks: "Do survey, cadastre and title agree? Any known liens or disputes?"
+  - key: zoning_potential
+    title: "Norma urbanística y potencial"
+    weight: 0.15
+    asks: "Treatment, activity area, what the norm allows, cesiones, process length."
+  - key: risk_protection
+    title: "Riesgo y protección"
+    weight: 0.15
+    asks: "Share of the lot under risk/protection; hazard classes on the free part."
+  - key: terrain_buildability
+    title: "Terreno y construibilidad"
+    weight: 0.15
+    asks: "Slopes of the free land; area realistically buildable; cost implications."
+  - key: access_services
+    title: "Accesos y servicios"
+    weight: 0.05
+    asks: "Road frontage/access, water and sewer nearby, equipment."
+  - key: catalysts
+    title: "Catalizadores y entorno"
+    weight: 0.10
+    asks: "Public works, licensing activity, venues, transport that could lift value."
+  - key: market
+    title: "Mercado y absorción"
+    weight: 0.10
+    asks: "Price evidence for the product, sales trend, competition."
+  - key: financial
+    title: "Valor residual y retorno"
+    weight: 0.15
+    asks: "Residual land value under realistic inputs; sensitivity; present value."
+verdicts:
+  - "invertir / desarrollar"
+  - "desarrollar con condiciones"
+  - "mantener y desriesgar"
+  - "vender"
+  - "no invertir aún"
