@@ -136,8 +136,10 @@ def main() -> int:
         if lab["layer"] in ("TEXTO1", "TEXTO2", "TEXTO3")
         and view.contains(shapely.Point(lab["x"], lab["y"]))
     ]
+    hatches = [b for b in drawing.boundaries if b.kind == "hatch" and "LOTE" in b.layer.upper()]
     data = {
         "origin": {"crs": crs, "x": ox, "y": oy},
+        "hatch": _rings(hatches[0].polygon, ox, oy, 0.2) if hatches else None,
         "size": [round(x1 - x0, 1), round(y1 - y0, 1)],
         "slopes": [
             {

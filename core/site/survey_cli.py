@@ -108,6 +108,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--market", default="co_manizales")
     ap.add_argument("--name", required=True)
     ap.add_argument("--boundary-layer", help="layer of the lot boundary (hatch or polyline)")
+    ap.add_argument(
+        "--boundary-geojson",
+        help="lot boundary from a GeoJSON file (EPSG:4326) instead of the drawing, e.g. a "
+        "boundary estimated from a photo; the drawing still provides the terrain",
+    )
+    ap.add_argument("--key", default="survey", help="key of the main lot in the outputs")
     ap.add_argument("--compare-parcel", action="append", default=[], help="cadastral code(s)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--live", action="store_true", help="query the market's servers too")
@@ -131,12 +137,21 @@ def main(argv: list[str] | None = None) -> int:
         "method": f"linear TIN interpolation to a {dem.cell:g} m grid; slope = |grad z| x 100",
     }
 
-    cands = [
-        b for b in drawing.boundaries if not args.boundary_layer or b.layer == args.boundary_layer
-    ]
-    if not cands:
-        raise SystemExit(f"No closed boundary on layer {args.boundary_layer!r}")
-    lot = cands[0].polygon
+    if args.boundary_geojson:
+        gj = json.loads(Path(args.boundary_geojson).read_text(encoding="utf-8"))
+        geom = gj.get("geometry", gj) if gj.get("type") == "Feature" else gj
+        lot = sv.from_wgs84(geom, crs)
+        lot_ref = f"boundary:{Path(args.boundary_geojson).name}"
+    else:
+        cands = [
+            b
+            for b in drawing.boundaries
+            if not args.boundary_layer or b.layer == args.boundary_layer
+        ]
+        if not cands:
+            raise SystemExit(f"No closed boundary on layer {args.boundary_layer!r}")
+        lot = cands[0].polygon
+        lot_ref = f"survey:{Path(args.dxf).name}#{cands[0].layer}"
 
     lots: list[tuple[str, Any, dict[str, Any]]] = []
     with get_engine().begin() as conn:
@@ -146,11 +161,11 @@ def main(argv: list[str] | None = None) -> int:
             args.name,
             mapping(sv.to_wgs84(lot, crs)),
             origin="geojson",
-            source_ref=f"survey:{Path(args.dxf).name}#{cands[0].layer}",
+            source_ref=lot_ref,
             parcel_codes=None,
             live=args.live,
         )
-        lots.append(("survey", lot, rep))
+        lots.append((args.key, lot, rep))
         for code in args.compare_parcel:
             pid = _resolve_parcel_id(conn, args.market, code)
             geom = store.parcels_geometry(conn, [pid])
