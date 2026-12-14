@@ -69,3 +69,31 @@ def test_stops_on_captcha(tmp_path: Path) -> None:
     with pytest.raises(HarvestBlockedError):
         f.get("https://example.org/edictos")
     assert not list(tmp_path.rglob("*.html"))[1:]  # the challenge page is never cached
+
+
+def test_robots_blank_lines_and_crlf_still_disallow(tmp_path: Path) -> None:
+    """Regression: SharePoint serves CRLF robots; a Windows text cache doubled the breaks."""
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-Agent: *\r\nDisallow: /\r\n")
+        return httpx.Response(200, content=b"%PDF-1.4")
+
+    f = _fetcher(tmp_path, handler, [])
+    with pytest.raises(RobotsDisallowedError):
+        f.get_bytes("https://example.org/:b:/g/doc?download=1")
+    # a fresh fetcher reading the robots file from the disk cache must still disallow
+    f2 = _fetcher(tmp_path, handler, [])
+    with pytest.raises(RobotsDisallowedError):
+        f2.get_bytes("https://example.org/:b:/g/doc?download=1")
+    assert calls == ["/robots.txt"]
+    cached = next(tmp_path.rglob("*.html")).read_bytes()
+    assert cached == b"User-Agent: *\r\nDisallow: /\r\n"
+
+
+def test_robots_lines_ignore_blank_lines() -> None:
+    from core.harvest.web import _robots_lines
+
+    assert _robots_lines("User-Agent: *\n\nDisallow: /\n\n") == ["User-Agent: *", "Disallow: /"]

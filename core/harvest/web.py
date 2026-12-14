@@ -45,6 +45,17 @@ class WebPage:
     sha256: str
 
 
+def _robots_lines(text: str) -> list[str]:
+    """robots.txt lines without blank ones.
+
+    A blank line ends a record in ``RobotFileParser``, so a stray one between
+    ``User-agent`` and ``Disallow`` (e.g. a cache written with doubled line breaks)
+    would silently drop the rules and allow everything. Dropping blank lines is safe:
+    a ``User-agent`` line after rules still starts a new record.
+    """
+    return [line for line in text.splitlines() if line.strip()]
+
+
 @dataclass
 class WebFile:
     """A fetched binary file (PDF, image...)."""
@@ -125,7 +136,7 @@ class PoliteFetcher:
         if root not in self._robots:
             page = self.get(f"{root}/robots.txt", check_robots=False, allow_404=True)
             rp = RobotFileParser()
-            rp.parse(page.text.splitlines() if page.status == 200 else [])
+            rp.parse(_robots_lines(page.text) if page.status == 200 else [])
             self._robots[root] = rp
         return self._robots[root]
 
@@ -144,7 +155,7 @@ class PoliteFetcher:
         """Fetch ``url`` (from cache when possible)."""
         path = self._cache_path(url)
         if use_cache and path.exists():
-            body = path.read_text(encoding="utf-8")
+            body = path.read_bytes().decode("utf-8")  # byte-exact, no newline translation
             status = 404 if body.startswith("<!--sig-404-->") else 200
             return WebPage(url, status, body, path, True, hashlib.sha256(body.encode()).hexdigest())
         if check_robots and not self.allowed(url):
@@ -160,7 +171,7 @@ class PoliteFetcher:
             if any(m in low for m in CHALLENGE_MARKERS) and len(body) < 20000:
                 raise HarvestBlockedError(f"challenge/captcha page at {url}: stopping")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(body, encoding="utf-8")
+        path.write_bytes(body.encode("utf-8"))  # write_text turns \r\n into \r\r\n on Windows
         status = 404 if body.startswith("<!--sig-404-->") else 200
         logger.info("fetched url=%s status=%s bytes=%s", url, status, len(body))
         return WebPage(url, status, body, path, False, hashlib.sha256(body.encode()).hexdigest())

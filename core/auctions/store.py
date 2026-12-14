@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, time
@@ -17,6 +18,12 @@ from core.auctions.records import VERIFY_WARNING, AuctionRecord, Locator
 logger = logging.getLogger(__name__)
 CHANNEL = "auction"
 LOW_GEOCODE = 0.5
+_UNSAFE_FILENAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def safe_filename(name: str, max_len: int = 150) -> str:
+    """File-name-safe form of ``name`` on every OS (Windows forbids ``<>:"/\\|?*``)."""
+    return _UNSAFE_FILENAME.sub("_", name).strip(" .")[:max_len] or "notice"
 
 
 @dataclass
@@ -170,8 +177,7 @@ def _review(conn: Connection, rec: AuctionRecord, reason: str, payload: dict) ->
 def _inbox_task(inbox: Path, rec: AuctionRecord, source_id: str) -> Path:
     """Assisted-extraction task: redacted notice text + current extraction + open questions."""
     inbox.mkdir(parents=True, exist_ok=True)
-    safe = rec.notice_code.replace("/", "_")
-    path = inbox / f"{rec.published_on.isoformat()}_{safe}.json"
+    path = inbox / f"{rec.published_on.isoformat()}_{safe_filename(rec.notice_code)}.json"
     task = {
         "task": "complete_auction_fields",
         "instructions": (
