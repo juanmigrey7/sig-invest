@@ -225,7 +225,7 @@ def _load_parcels(conn: Connection, cfg: ZoneConfig, market: str, srid: int) -> 
                    COALESCE(p.area_m2, p.area_reported_m2) AS area,
                    NULLIF(p.attributes->>'{pr.built_area_attr}', '')::double precision AS built,
                    NULLIF(p.attributes->>'{pr.lot_area_attr}', '')::double precision AS lot,
-                   p.attributes->>'{pr.use_attr}' AS use
+                   regexp_replace(p.attributes->>'{pr.use_attr}', '\\.0+$', '') AS use
             FROM sig.parcel p WHERE p.market = :m
             """  # noqa: S608 - attribute names validated above
         ),

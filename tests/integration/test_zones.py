@@ -72,7 +72,7 @@ def _rule(conn: Any, layer: str, theme: str, wkt: str, **cols: Any) -> None:
     )
 
 
-def _parcel(conn: Any, wkt: str, built: float, lot: float, use: str = "1") -> None:
+def _parcel(conn: Any, wkt: str, built: float, lot: float, use: str | float = "1") -> None:
     conn.execute(
         text(
             "INSERT INTO sig.parcel (market, geom, area_m2, attributes, source_id, retrieved_at) "
@@ -157,8 +157,9 @@ def _seed(conn: Any) -> None:
     _parcel(conn, _box(X0 + 0.0005, Y0 + 0.0005, X0 + 0.0009, Y0 + 0.0009), 0, 1900)
     _parcel(conn, _box(X1 - 0.0009, Y1 - 0.0009, X1 - 0.0005, Y1 - 0.0005), 3000, 1900)
     _parcel(conn, _box(X1 - 0.0019, Y0 + 0.0005, X1 - 0.0015, Y0 + 0.0009), 300, 1900)
-    # an excluded use code (horizontal-property unit) with no built area is never a vacant lot
-    _parcel(conn, _box(X1 - 0.0009, Y0 + 0.0005, X1 - 0.0005, Y0 + 0.0009), 0, 1900, use="60")
+    # next to the vacant lot (same cell): an excluded use code (horizontal-property unit) with no
+    # built area is never a vacant lot; the cadastre stores codes as numbers ("60.0")
+    _parcel(conn, _box(X0 + 0.0010, Y0 + 0.0005, X0 + 0.0014, Y0 + 0.0009), 0, 1900, use=60.0)
     conn.execute(
         text(
             "INSERT INTO sig.property (market, kind, channel, point, status, source_id, "
@@ -237,6 +238,7 @@ def test_indicators_follow_the_data(built: Any) -> None:
     assert max(restricted) > 0.9 and min(restricted) == 0.0
     vacant = [c for c in cells.values() if c.indicators.get("large_vacant_lots", {}).get("value")]
     assert len(vacant) == 1
+    assert vacant[0].indicators["large_vacant_lots"]["value"] == 1  # the "60.0" unit is excluded
     assert vacant[0].indicators["offers_in_cell"]["value"] == 1
 
 
