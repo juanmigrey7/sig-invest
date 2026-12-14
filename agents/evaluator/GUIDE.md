@@ -47,6 +47,8 @@ keep field names in English.
   adjusted one, and state what would make the default one valid.
 * `market_evidence`: hand-gathered public data with URLs and dates.
 * `open_questions`: facts the owner has not provided yet.
+* `owner_facts`: what the owner told us, including whether the lot is already owned (then
+  the decision is hold / sell / contribute / develop, not buy). Frame the verdict for that decision.
 
 ## 3. Domain knowledge to apply (Colombian hillside cities; general)
 

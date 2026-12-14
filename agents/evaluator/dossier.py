@@ -138,7 +138,9 @@ def build_dossier(
     for r in reports:
         key = r["site"].get("source_ref") or r["site"]["id"]
         variants[key] = _variant(r, terrain_adjusted_value(r, market, evidence, survey_cfg))
-    body = json.dumps(variants, sort_keys=True, default=str)
+    body = json.dumps(
+        [variants, owner_facts, evidence, open_questions], sort_keys=True, default=str
+    )
     return {
         "dossier_version": DOSSIER_VERSION,
         "id": hashlib.sha1(body.encode()).hexdigest()[:12],  # noqa: S324 - not security
