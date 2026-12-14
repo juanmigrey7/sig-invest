@@ -108,6 +108,8 @@ class ParcelRules(BaseModel):
     lot_area_attr: str = "area_lote_privada_m2"
     use_attr: str = "destino_economico"
     vacant_use_patterns: list[str] = Field(default_factory=list)  # case-insensitive substrings
+    vacant_use_codes: list[str] = Field(default_factory=list)  # exact use codes that mean a lot
+    excluded_use_codes: list[str] = Field(default_factory=list)  # never vacant nor underused
     underused_ratio: float = 0.5  # built / lot below this (and not vacant) = underused
 
 

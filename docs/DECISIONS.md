@@ -51,3 +51,17 @@
 | 2026-12-14 | Scores per treatment / activity area, the "underused" rule (built < 50 % of lot) and raster class severities are ESTIMATED judgement values in `adapters/co_manizales/zones.yaml`, to be calibrated against land-value growth 2022→2026, licensing activity and the owner's feedback (step 5) | No published benchmark | Claude (technical, owner may change) |
 
 | 2026-12-14 | Zone colour classes are relative in Manizales: green = best 15 % of zones for the chosen profile, yellow = down to the median, red = lower half (`classes.mode: rank`). Fixed thresholds made half the city green on the first real run (718 cells) | First real run; percentile scores cluster | Claude (technical, owner may change) |
+
+## 2026-12-14 — Vacant-lot rule uses inferred destino_economico codes (UNVERIFIED)
+- The municipal cadastral layer (`2022_consulta_catas_urbano_web_NEW`, table 6) publishes
+  `destino_economico` as bare numbers with no coded-value domain.
+- Inferred meaning by matching 2026 parcels (up to 60 per code) against the 2021 IGAC open
+  register (`2021_consulta_catas_rural_web`, table 4 `Regis1_2021_datos_abiertos_IGAC`, field
+  `DestinoEco`, letters A–T, no owner fields): 1=A, 2=B, 3=C, 6=F, 7=G, 8=H, 9=I, 26=Q, 27=J,
+  29=K; 13 and 15 ≈ R (lote urbanizable no urbanizado); 12 and 14 mixed lots/houses; 34 ≈ P
+  (mixed); 60 = horizontal-property units (parking/storage, median 2.6 m²), never a lot.
+- Rule (`parcels` in `adapters/co_manizales/zones.yaml`): codes 13, 15 are vacant; any other
+  parcel is vacant only with no built area; code 60 is never vacant nor underused.
+- Replace with the official dictionary from the cadastral manager (MASORA / Unidad de Catastro,
+  Secretaría de Hacienda de Manizales) when obtained. The HACIENDA GEOPREDIAL layer also has
+  the use in text, but it carries owner names and IDs: not used.

@@ -72,7 +72,7 @@ def _rule(conn: Any, layer: str, theme: str, wkt: str, **cols: Any) -> None:
     )
 
 
-def _parcel(conn: Any, wkt: str, built: float, lot: float) -> None:
+def _parcel(conn: Any, wkt: str, built: float, lot: float, use: str = "1") -> None:
     conn.execute(
         text(
             "INSERT INTO sig.parcel (market, geom, area_m2, attributes, source_id, retrieved_at) "
@@ -84,7 +84,9 @@ def _parcel(conn: Any, wkt: str, built: float, lot: float) -> None:
             "w": wkt,
             "s": SRC,
             "t": NOW,
-            "a": f'{{"area_construida_m2": {built}, "area_lote_privada_m2": {lot}}}',
+            "a": json.dumps(
+                {"area_construida_m2": built, "area_lote_privada_m2": lot, "destino_economico": use}
+            ),
         },
     )
 
@@ -155,6 +157,8 @@ def _seed(conn: Any) -> None:
     _parcel(conn, _box(X0 + 0.0005, Y0 + 0.0005, X0 + 0.0009, Y0 + 0.0009), 0, 1900)
     _parcel(conn, _box(X1 - 0.0009, Y1 - 0.0009, X1 - 0.0005, Y1 - 0.0005), 3000, 1900)
     _parcel(conn, _box(X1 - 0.0019, Y0 + 0.0005, X1 - 0.0015, Y0 + 0.0009), 300, 1900)
+    # an excluded use code (horizontal-property unit) with no built area is never a vacant lot
+    _parcel(conn, _box(X1 - 0.0009, Y0 + 0.0005, X1 - 0.0005, Y0 + 0.0009), 0, 1900, use="60")
     conn.execute(
         text(
             "INSERT INTO sig.property (market, kind, channel, point, status, source_id, "

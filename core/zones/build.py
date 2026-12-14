@@ -236,11 +236,17 @@ def _load_parcels(conn: Connection, cfg: ZoneConfig, market: str, srid: int) -> 
 
 
 def _parcel_condition(cfg: ZoneConfig, filt: str) -> str:
-    vacant = "(COALESCE(p.built, 0) = 0 OR COALESCE(p.use, '') ILIKE ANY(:patterns))"
+    keep = "NOT (COALESCE(p.use, '') = ANY(:excluded))"
+    vacant = (
+        f"({keep} AND (COALESCE(p.built, 0) = 0 OR COALESCE(p.use, '') = ANY(:codes)"
+        " OR COALESCE(p.use, '') ILIKE ANY(:patterns)))"
+    )
     if filt == "vacant":
         return vacant
     if filt == "underused":
-        return f"(NOT {vacant} AND p.built / NULLIF(COALESCE(p.lot, p.area), 0) < :ratio)"
+        return (
+            f"({keep} AND NOT {vacant} AND p.built / NULLIF(COALESCE(p.lot, p.area), 0) < :ratio)"
+        )
     return "TRUE"
 
 
@@ -259,6 +265,8 @@ def _parcels(conn: Connection, cfg: ZoneConfig, ind: Indicator) -> dict[str, dic
         ),
         {
             "patterns": [f"%{s}%" for s in cfg.parcels.vacant_use_patterns] or ["\x00"],
+            "codes": [str(c) for c in cfg.parcels.vacant_use_codes] or ["\x00"],
+            "excluded": [str(c) for c in cfg.parcels.excluded_use_codes] or ["\x00"],
             "ratio": cfg.parcels.underused_ratio,
             "min_area": ind.min_area_m2,
         },

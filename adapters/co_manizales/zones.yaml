@@ -17,9 +17,15 @@ parcels:
   built_area_attr: area_construida_m2
   lot_area_attr: area_lote_privada_m2
   use_attr: destino_economico
-  # UNVERIFIED: the coded values of destino_economico have not been listed yet. A parcel with
-  # no built area counts as vacant anyway; add the codes for "lote" here once verified.
+  # UNVERIFIED (2026-12-14): the municipal layer publishes destino_economico as numbers with no
+  # domain. Inferred by matching 2026 parcels against the 2021 IGAC open register (letters A-T):
+  # 13 and 15 ~ R "lote urbanizable no urbanizado"; 12 and 14 are mixed (lots and houses), so
+  # they count as vacant only when they have no built area (the general rule); 60 is a
+  # horizontal-property unit (parking/storage, median 2.6 m2), never a vacant lot.
+  # Replace with the official MASORA dictionary once obtained.
   vacant_use_patterns: [LOTE]
+  vacant_use_codes: ["13", "15"]
+  excluded_use_codes: ["60"]
   underused_ratio: 0.5             # built area below half the lot area (and not vacant)
 
 pillars:
