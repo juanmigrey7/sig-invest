@@ -1,0 +1,41 @@
+# Quick residual land value for "Analizar un área" (core/site/valuation.py).
+# Every number here is an ESTIMATE / rule of thumb for Manizales, taken from the manual model
+# of the validation lot (lotes/alto-del-perro/modelo/residual_model.py, 2026-12-13).
+# Replace them with the AN ficha indices, a quantity surveyor's costs and real sale prices as
+# soon as they are known. Money in COP.
+
+currency: COP
+
+scenarios:
+  #  cesion: share of the free area given up for roads/parks (until the ficha says otherwise)
+  #  ic:     built m2 per m2 of useful land (dominant variable on slopes)
+  #  price:  sale price per sellable m2 (used only when there are too few nearby apartment ads)
+  #  cost:   direct construction cost per built m2
+  #  profit: developer profit as a share of sales
+  conservador: {cesion: 0.25, ic: 1.8, price: 7000000, cost: 3600000, profit: 0.18}
+  base:        {cesion: 0.20, ic: 2.5, price: 7500000, cost: 3300000, profit: 0.16}
+  optimista:   {cesion: 0.15, ic: 3.2, price: 8000000, cost: 3000000, profit: 0.14}
+
+global:
+  sellable_ratio: 0.80        # sellable / built (structure, circulation, common areas)
+  indirect: 0.13              # design, licences, taxes, fiducia, sales, admin (share of sales)
+  finance: 0.04               # construction-loan cost (share of sales)
+  alpha_cap: 0.15             # developers rarely accept land above ~15 % of sales
+  years_to_payout: 4.5        # land paid as "aporte" at project closing
+  discount_rate: 0.15         # owner's annual rate to compare with cash today
+  asking_discount: 0.10       # asking price -> likely closing price
+  min_price_comparables: 5    # nearby apartment ads needed to anchor the sale price
+
+comparables:
+  radius_m: 1500              # nearby listings and auctions
+  same_lot_radius_m: 400      # a lot ad this close with a similar area may be THIS lot
+  same_lot_area_tolerance: 0.05
+
+sensitivity:
+  ic: [1.8, 2.2, 2.5, 3.0]
+  cost: [3000000, 3300000, 3600000]
+
+notes:
+  - "Valor residual: lo que un constructor podría pagar por el suelo después de vender el proyecto y pagar obra, costos indirectos, financiación y su utilidad."
+  - "El índice de construcción (IC) real depende de la ficha del ámbito normativo y del estudio geotécnico; en ladera suele ser la variable que más mueve el resultado."
+  - "Si el lote se aporta a un proyecto (pago al final), compare con el valor presente, no con el nominal."

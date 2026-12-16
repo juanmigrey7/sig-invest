@@ -220,3 +220,7 @@ Changes vs. PHASES.md, with reasons:
 - `headline` per colour and a standing `disclaimer`.
 
 The core holds no wording or thresholds; adding a market means adding its YAML. The viewer legend works the same way (`legend.yaml`, served at `/legend`; the viewer draws with those colours). Endpoints: `GET /parcels/{code}/interpretation`, `GET /legend`.
+
+## 9. Area analysis ("Analizar un área")
+
+Any polygon (drawn in the viewer, imported from a Google Earth KML/KMZ, or the union of cadastral parcels) is stored in `sig.site` and analysed by `core/site/analysis.py::SiteAnalyzer`. The core stays market-agnostic: the adapter provides the metric CRS, the raster sampler (`RASTER_SAMPLER`), the live context provider (`SITE_CONTEXT`, a `SiteContextProvider` that never raises), `interpretation.yaml` (rules, including `site.*`, `slope.*`, `context.*`, `comparables.*`, `valuation.*` facts) and `valuation.yaml` (residual model inputs, comparables radius). Reports are stored in `sig.site_analysis` and every creation/analysis writes `sig.audit_log`. Without `live=true` the analysis uses only the local database (no network). AI suggestions go through the assisted-mode inbox (`inbox/site_<id>.json` → `inbox/done/site_<id>.json`).

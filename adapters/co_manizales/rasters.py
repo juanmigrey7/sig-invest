@@ -45,6 +45,7 @@ class ManizalesRasterSampler:
         out: list[dict[str, str | None]] = [{} for _ in points]
         for service, specs in by_service.items():
             ids = {spec.layer_id: spec.key for spec in specs}
+            labels = {spec.key: spec.extra.get("label_attribute") for spec in specs}
             for i, (x, y) in enumerate(points):
                 d = 0.0005
                 res = self.client.get_json(
@@ -66,5 +67,20 @@ class ManizalesRasterSampler:
                 for r in res.get("results", []):
                     key = ids.get(r.get("layerId"))
                     if key:
-                        out[i][key] = (r.get("attributes") or {}).get("Raster.Value")
+                        out[i][key] = pixel_value(r.get("attributes") or {}, labels.get(key))
         return out
+
+
+def pixel_value(attrs: dict[str, Any], label_attribute: str | None) -> str | None:
+    """Raw value of an identify result: the class-label attribute when the layer has one
+    (e.g. a slope raster whose attribute table holds the range), else ``Raster.Value``."""
+    if label_attribute:
+        for name in (label_attribute, *attrs):
+            if name.lower() == label_attribute.lower() or (
+                name.lower().endswith(".clase") and label_attribute.lower().endswith("clase")
+            ):
+                value = attrs.get(name)
+                if value not in (None, "", "Null"):
+                    return str(value).strip()
+    value = attrs.get("Raster.Value")
+    return None if value is None else str(value)
