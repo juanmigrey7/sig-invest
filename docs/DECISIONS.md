@@ -42,6 +42,29 @@
 | 2026-12-13 | Cross-source matching (listing vs listing vs auction) is advisory: score from distance (≤ 300 m, both geocodes ≥ 0.5 or same address), area (±15 %) and price (±30 %); kept ≥ 0.6, "probable" ≥ 0.8; never merged automatically. Precision not yet measurable (no listings loaded) | Avoid false merges; review by a person | Claude (technical) |
 | 2026-12-13 | Parser-break check: when a normally-filled field (price, kind, area, municipality) is under 50 % filled in a run, the run is marked `partial` with the reason and a warning is logged | Detect site/format changes early | Claude (technical) |
 | 2026-12-13 | Fincaraíz: automation blocked by site terms; permission request pending; manual import active. No automated crawler is built or run for Fincaraíz until it gives written permission, regardless of other options | The site's terms forbid bots/scraping; the rule belongs to the site | Claude (rule), coordinator note |
+| 2026-12-14 | Zone scoring ("Explorar zonas", step 1 of the zone proposal) built before Phase 4 proper: hexagonal cells graded on five pillars (norma, suelo útil, mercado, catalizadores, seguridad) with four investor profiles; opportunity classes A-D, product catalogue and simulator are later steps | Owner picked "Sí, arrancar el paso 1" on the proposal ([doc](https://claude.ai/artifact/G8H6U3tuWqhRTxbDKZtFMR)) | Owner |
+| 2026-12-14 | Grid = PostGIS `ST_HexagonGrid` in EPSG:9377, edge 150 m (~5.8 ha), clipped to the urban perimeter, instead of the H3 library named in the proposal | Same idea without a new dependency; cell ids (i_j) are stable across runs because the tiling is anchored to the CRS origin | Claude (technical) |
+| 2026-12-14 | Indicator scores are city percentiles (mid-rank, ties shared) unless a linear scale is configured; pillar = weighted mean with confidence (observed 1.0, estimated 0.5); missing data hand their weight to the rest and lower confidence, never imputed | CLAUDE.md §3.4; explainable | Claude (technical) |
+| 2026-12-14 | Profile weights are recombined in the browser (same formula as `core/zones/scoring.py::zone_index`) so sliders recolour the map instantly; the server stores per-cell indicators, scores, pillars and the IOZ of each preset profile | Interactivity without server load | Claude (technical) |
+| 2026-12-14 | A zone rebuild writes one audit entry per run plus one per cell whose default-profile index moved ≥ 10 points | CLAUDE.md §4 audit log, without flooding it | Claude (technical) |
+| 2026-12-14 | New context layers (cadastral land value zones 2022-2026, curaduría actions 2023, public works 2025, equipment existing/proposed, aerial cable) are read with geometry + object id only (plus land values); applicant, contractor and owner fields are never requested | Ley 1581 minimisation | Claude (technical) |
+| 2026-12-14 | Scores per treatment / activity area, the "underused" rule (built < 50 % of lot) and raster class severities are ESTIMATED judgement values in `adapters/co_manizales/zones.yaml`, to be calibrated against land-value growth 2022→2026, licensing activity and the owner's feedback (step 5) | No published benchmark | Claude (technical, owner may change) |
+
+| 2026-12-14 | Zone colour classes are relative in Manizales: green = best 15 % of zones for the chosen profile, yellow = down to the median, red = lower half (`classes.mode: rank`). Fixed thresholds made half the city green on the first real run (718 cells) | First real run; percentile scores cluster | Claude (technical, owner may change) |
+
+## 2026-12-14 — Vacant-lot rule uses inferred destino_economico codes (UNVERIFIED)
+- The municipal cadastral layer (`2022_consulta_catas_urbano_web_NEW`, table 6) publishes
+  `destino_economico` as bare numbers with no coded-value domain.
+- Inferred meaning by matching 2026 parcels (up to 60 per code) against the 2021 IGAC open
+  register (`2021_consulta_catas_rural_web`, table 4 `Regis1_2021_datos_abiertos_IGAC`, field
+  `DestinoEco`, letters A–T, no owner fields): 1=A, 2=B, 3=C, 6=F, 7=G, 8=H, 9=I, 26=Q, 27=J,
+  29=K; 13 and 15 ≈ R (lote urbanizable no urbanizado); 12 and 14 mixed lots/houses; 34 ≈ P
+  (mixed); 60 = horizontal-property units (parking/storage, median 2.6 m²), never a lot.
+- Rule (`parcels` in `adapters/co_manizales/zones.yaml`): codes 13, 15 are vacant; any other
+  parcel is vacant only with no built area; code 60 is never vacant nor underused.
+- Replace with the official dictionary from the cadastral manager (MASORA / Unidad de Catastro,
+  Secretaría de Hacienda de Manizales) when obtained. The HACIENDA GEOPREDIAL layer also has
+  the use in text, but it carries owner names and IDs: not used.
 | 2026-12-13 | Google Earth integration = KML/KMZ import and export (no Google API). Drawing in the viewer uses the free municipal 2021 orthophoto as background | Google Earth has no free live API for this; KML is its native exchange format; Google Maps/Earth Engine need keys or billing | Claude (technical) |
 | 2026-12-13 | "Aprovechable" area = drawn area − union of risk/protection polygons, intersected with cadastral parcels (roads and public space excluded) | Speletia lesson: a "free" strip was the avenue itself | Claude (technical) |
 | 2026-12-13 | Area terrain sampling: ≤ 60 grid points (configurable 5–200) over the whole area, each also classified inside/outside the free part; one /identify request per point, ≥ 1 s apart | Same polite rate as the parcel sampler; free-part figures are what matter for building | Claude (technical) |

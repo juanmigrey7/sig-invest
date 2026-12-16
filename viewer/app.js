@@ -1,6 +1,7 @@
 // SIG Invest viewer: MapLibre GL JS basemap + deck.gl layers over the local API.
 // Plain ES module; maplibregl and deck are loaded as globals by index.html.
 
+import { initZones, onZoneClick, zoneDeckLayers, zoneTooltip } from "./zones.js";
 import { addToEnglobe, analyzeParcel, initSites, isDrawing, siteDeckLayers } from "./sites.js";
 
 const CENTER = [-75.5138, 5.0689];
@@ -72,7 +73,7 @@ function colorFor(layer, props) {
 }
 
 function deckLayers() {
-  const out = [];
+  const out = [...zoneDeckLayers()]; // zone hexagons under everything else
   // Draw order: overlays first, parcel outlines on top so they stay visible and clickable.
   const rank = (l) => (l.key === "parcels" ? 99 : THEME_ORDER.indexOf(l.theme));
   const ordered = [...state.layers].sort((a, b) => rank(a) - rank(b));
@@ -153,6 +154,7 @@ function refresh() {
 
 function getTooltip({ object, layer }) {
   if (!object || !layer) return null;
+  if (layer.id === "zones") return zoneTooltip(object);
   const p = object.properties || {};
   if (layer.id === "mvt-parcels") return `Predio ${p.npn || ""}`;
   if (layer.id === "listings") {
@@ -180,6 +182,10 @@ async function onMapClick(info) {
   }
   if (info.object && info.layer && info.layer.id === "mvt-parcels") {
     await showParcel(info.object.properties.npn, false);
+    return true;
+  }
+  if (info.object && info.layer && info.layer.id === "zones") {
+    await onZoneClick(info.object);
     return true;
   }
   return false;
@@ -588,6 +594,7 @@ document.getElementById("auction-filter").addEventListener("change", (ev) => {
 });
 
 async function init() {
+  initZones({ map, refresh });
   initSites({ map, refresh, showParcel });
   try {
     const lg = await fetch("/legend");

@@ -185,6 +185,8 @@ penalties: {high_risk_zone: -0.30, share_fraction: -0.20, missing_area: -0.10}
 ```
 Missing component → weight redistributed and `confidence` reduced; score never computed when price or location is missing (goes to review). Every `Score` stores its component breakdown, weights version, zoning version and input hash → recomputable and explainable in the viewer.
 
+**Zone index (2026-12-14).** Before property-level scores, cells of a hexagonal grid are graded on five pillars (normative potential, usable land, market, catalysts, safety) from generic indicator kinds declared per market in `adapters/<market>/zones.yaml`; see `core/zones` and docs/DECISIONS.md. A property's opportunity (later step) = zone index × its own price spread.
+
 ---
 
 ## 6. Incremental plan (aligned with PHASES.md)

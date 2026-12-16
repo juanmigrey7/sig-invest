@@ -48,6 +48,7 @@ class Theme(StrEnum):
     ROAD_PLAN = "road_plan"
     BOUNDARY = "boundary"
     VALUE_CAPTURE = "value_capture"
+    CONTEXT = "context"  # reference layers used for zone indicators (values, activity, works)
 
 
 class PriceType(StrEnum):

@@ -363,7 +363,9 @@ def ingest_overlays(market: str, only: list[str] | None = None) -> dict[str, int
         with engine.begin() as conn:
             run_id = start_run(conn, provider.source_id, {"layer": key})
         try:
-            layer_info = provider.client.layer_info(spec.service, spec.layer_id)
+            layer_info = provider.client.layer_info(
+                spec.service, spec.layer_id, server=getattr(spec, "server", "MapServer")
+            )
             with engine.begin() as conn:
                 n = load_zoning_rules(conn, provider.fetch(key), run_id, info.metric_srid)
                 upsert_layer(

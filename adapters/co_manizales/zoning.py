@@ -66,7 +66,7 @@ class ManizalesZoning:
 
     def service_url(self, spec: LayerSpec) -> str:
         """Public URL of the layer (for traceability)."""
-        return f"{self.catalog.services_root}/{spec.service}/MapServer/{spec.layer_id}"
+        return f"{self.catalog.services_root}/{spec.service}/{spec.server}/{spec.layer_id}"
 
     def fetch(
         self, layer: str, bbox: tuple[float, float, float, float] | None = None
@@ -76,7 +76,7 @@ class ManizalesZoning:
         retrieved_at = datetime.now(UTC)
         oid_field = spec.fields[0]
         for feat in self.client.iter_features(
-            spec.service, spec.layer_id, spec.fields, order_by=oid_field
+            spec.service, spec.layer_id, spec.fields, order_by=oid_field, server=spec.server
         ):
             if feat.get("geometry") is None:
                 continue

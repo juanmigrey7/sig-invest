@@ -34,6 +34,12 @@ layer_class:
   FAJA DE PROTECCION DE CORRIENTES: stream_protection_strip
   AMENAZA ALTA POR INUNDACION: flood_hazard_high
   AMENAZA MEDIA POR INUNDACION: flood_hazard_medium
+  ZONA HOMOGENEA ECONOMICA: land_value_zone
+  ACTUACION CURADURIA: licensing_action
+  PROYECTO ALCALDIA: public_work
+  EQUIPAMIENTO EXISTENTE: equipment_existing
+  EQUIPAMIENTO PROPUESTO: equipment_proposed
+  CABLE AEREO: aerial_cable
 
 # class_field values of risk layers (values found in the ingested data, 2026-12-12)
 risk_level:

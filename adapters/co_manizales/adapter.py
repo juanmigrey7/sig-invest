@@ -26,6 +26,7 @@ class MarketInfo:
     identifier_kinds = ("npn", "cadastral_code", "ficha", "nro_ficha", "id_ph2", "matricula")
     legend_file = Path(__file__).with_name("legend.yaml")
     interpretation_file = Path(__file__).with_name("interpretation.yaml")
+    zones_file = Path(__file__).with_name("zones.yaml")
     valuation_file = Path(__file__).with_name("valuation.yaml")
 
 

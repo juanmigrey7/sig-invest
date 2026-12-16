@@ -13,6 +13,7 @@ from core.api.auctions import router as auctions_router
 from core.api.geo import router as geo_router
 from core.api.listings import router as listings_router
 from core.api.sites import router as sites_router
+from core.api.zones import router as zones_router
 from core.config import get_settings
 from core.db.session import postgis_version
 from core.logging import configure_logging
@@ -47,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(geo_router)
     app.include_router(auctions_router)
     app.include_router(listings_router)
+    app.include_router(zones_router)
     app.include_router(sites_router)
     if VIEWER_DIR.is_dir():  # served last so API routes win
         app.mount("/", StaticFiles(directory=VIEWER_DIR, html=True), name="viewer")

@@ -80,6 +80,41 @@
       <div id="legend-body"><p class="muted">Cargando…</p></div>
     </details>
 
+    <section id="zones">
+      <h2>Explorar zonas</h2>
+      <label class="row"><input type="checkbox" id="zn-on"> Mostrar el mapa de oportunidad por zonas</label>
+      <div id="zn-body" hidden>
+        <form id="zone-filter" autocomplete="off" onsubmit="return false">
+          <label class="row">Para qué busco
+            <select id="zn-profile"></select></label>
+          <p id="zn-profile-desc" class="muted"></p>
+          <details id="zn-weights">
+            <summary>Ajustar la importancia de cada pilar</summary>
+            <div id="zn-sliders"></div>
+            <button type="button" id="zn-reset" class="small">Volver a los pesos del perfil</button>
+          </details>
+          <label class="row">Confianza mínima
+            <span><input type="range" id="zn-conf" min="0" max="100" step="10" value="50">
+            <output id="zn-conf-out">50 %</output></span></label>
+          <label class="row">Seguridad mínima (riesgo)
+            <span><input type="range" id="zn-safe" min="0" max="100" step="10" value="0">
+            <output id="zn-safe-out">sin filtro</output></span></label>
+          <label class="row"><input type="checkbox" id="zn-vacant"> Solo zonas con lotes vacíos de 1.000 m² o más</label>
+          <label class="row"><input type="checkbox" id="zn-advanced"> Modo avanzado (todos los indicadores y fuentes)</label>
+        </form>
+        <div class="zramp"><span>0 · poco atractiva</span><span>50</span><span>100 · muy atractiva</span></div>
+        <p class="muted">Gris: datos insuficientes. Nota por percentil frente al resto de Manizales.</p>
+        <h3>Top 10 zonas</h3>
+        <ol id="zn-top" class="ztop"></ol>
+        <p id="zn-run" class="muted"></p>
+      </div>
+    </section>
+
+    <section id="zone-info" hidden>
+      <h2>Zona</h2>
+      <div id="zone-body"></div>
+    </section>
+
     <section id="auctions">
       <h2>Remates judiciales</h2>
       <form id="auction-filter" autocomplete="off">
