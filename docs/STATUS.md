@@ -142,3 +142,11 @@ What the owner asked: "señalar y trazar un predio desde una integración como l
 - Blender: `scripts/blender/import_lot.py` loads `terrain.obj` + boundary outlines.
 - Tests: `tests/unit/test_survey.py` (synthetic plane slope, gaps, DXF round trip, OBJ, reprojection).
 - Pending: owner to confirm the legal boundary; AN 8 ficha indices; developer price list for Milán 170; soil study.
+
+**2026-12-16 — Project evaluator in the viewer (dossiers per lot).**
+
+- New page `viewer/proyecto.html` (linked from the map sidebar, "Proyectos"): map of the lot (linked analysed areas, free/restricted land, slope classes and 5 m contours from the plans, closed shapes of the drawing), ~25 adjustable variables with live results (land value nominal and present, per m², units, sales split, land funnel, comparison with an asking price, sensitivity grid on any two axes), the main report rendered from Markdown with its images, documents tab (upload/drag-drop, process DWG/DXF, create a map area from a plan shape or a KML), data tab (summary, facts with observed/estimated/unverified/owner tags, land options, open questions), saved scenarios.
+- Backend: `core/dossier/` (store, model, cad) + `core/api/dossiers.py`. `core/site/survey.read_dxf` accepts flat plans (`require_terrain=False`).
+- Spelettia dossier built from the existing analysis (report, method, data, images, DWG). Processing the DWG in the dossier reproduces the survey numbers (free land below 100 % slope 4,863 m², below 50 % 1,400 m²; CRS EPSG:6256 auto-detected) in ~30 s including the DWG → DXF conversion.
+- Guadalajara dossier created empty; its plans are being copied from the owner's other PC into `data/dossiers/guadalajara/` and will be listed automatically.
+- Tests: `tests/unit/test_dossier.py` (model vs. manual model, floors mode, alpha cap, steep land, sensitivity, store paths/uploads, CRS detection, API round trip). Full suite: 122 passed, 30 skipped, 3 failing only because `pypdf` is missing from the local venv (unrelated, pre-existing).

@@ -140,3 +140,9 @@ h4 { font-size: 13px; margin: 10px 0 4px; }
 ul.sources { font-size: 11px; padding-left: 16px; overflow-wrap: anywhere; }
 .dotc { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ccc; margin-right: 4px; }
 .dotc.verde { background: #16a34a; } .dotc.amarillo { background: #eab308; } .dotc.rojo { background: #dc2626; }
+
+/* main map: project list */
+.pj-list { list-style: none; padding: 0; margin: 4px 0; }
+.pj-list li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.pj-list a { font-weight: 600; text-decoration: none; color: var(--accent); }
+

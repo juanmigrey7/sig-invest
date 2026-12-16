@@ -27,3 +27,11 @@ costly_slope_pct: 50
 # share of the direct cost, applied pro rata to the useful area with slope >= costly_slope_pct.
 # UNVERIFIED rule of thumb; replace with a quantity surveyor's estimate.
 steep_cost_premium: 0.15
+
+# Dossier plans (core/dossier/cad.py): a plan's coordinate system is detected by trying these
+# in order and keeping the first one that places the drawing inside region_bbox_wgs84.
+# 6256 = Manizales urban grid; 3116 = MAGNA-SIRGAS Colombia Bogota zone (older/rural plans);
+# 9377 = MAGNA-SIRGAS origen nacional (CTM12, current national standard).
+crs_candidates: ["EPSG:6256", "EPSG:3116", "EPSG:9377"]
+# Caldas and surroundings (lon/lat min/max). A plan outside it is reported, not guessed.
+region_bbox_wgs84: [-76.2, 4.6, -74.4, 5.9]

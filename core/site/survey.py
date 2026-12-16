@@ -78,12 +78,19 @@ def _plausible(z: np.ndarray) -> np.ndarray:
     return (z != 0) & (np.abs(z - med) < 500)
 
 
-def read_dxf(path: str | Path, crs: str, *, contour_layer_hint: str = "CURVA") -> SurveyDrawing:
+def read_dxf(
+    path: str | Path,
+    crs: str,
+    *,
+    contour_layer_hint: str = "CURVA",
+    require_terrain: bool = True,
+) -> SurveyDrawing:
     """Read terrain, contours, boundary candidates and labels from a DXF survey.
 
     ``crs`` is the coordinate system of the drawing (e.g. ``"EPSG:6256"``). Contour layers
     are those whose name contains ``contour_layer_hint`` (case-insensitive) and whose
-    polylines carry a non-zero elevation.
+    polylines carry a non-zero elevation. With ``require_terrain=False`` a flat plan (no 3D
+    data) is accepted and returns an empty point array, so its boundaries can still be used.
     """
     import ezdxf  # local import: optional dependency of the survey feature only
     from ezdxf import path as zpath
@@ -148,11 +155,14 @@ def read_dxf(path: str | Path, crs: str, *, contour_layer_hint: str = "CURVA") -
         arr, source = np.array(tin, dtype=float), "tin"
     elif cont_pts:
         arr, source = np.array(cont_pts, dtype=float), "contours"
-    else:
+    elif require_terrain:
         raise SurveyError("The drawing has no 3D terrain (no TIN lines/faces nor contours).")
-    arr = arr[_plausible(arr[:, 2])]
-    arr = np.unique(np.round(arr, 3), axis=0)
-    if len(arr) < 10:
+    else:
+        arr, source = np.empty((0, 3)), "none"
+    if len(arr):
+        arr = arr[_plausible(arr[:, 2])]
+        arr = np.unique(np.round(arr, 3), axis=0)
+    if len(arr) < 10 and require_terrain:
         raise SurveyError("Too few terrain points in the drawing.")
     boundaries.sort(key=lambda b: -b.area)
     logger.info("survey %s: %d %s points, %d contours", path, len(arr), source, len(contours))
