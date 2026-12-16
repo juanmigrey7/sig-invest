@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_TOOLS = Path(__file__).resolve().parents[2] / "data" / "tools" / "libredwg"
 MAX_SLOPE_POLY_M = 2500.0  # skip slope polygons for drawings wider than this (memory)
+CLUSTER_RADIUS_M = 4000.0  # geometry farther than this from the plan's median is ignored
 
 
 class CadError(ValueError):
@@ -76,31 +77,51 @@ def to_dxf(src: Path, out_dir: Path) -> Path:
     return dxf
 
 
-def _probe_extent(dxf: Path) -> tuple[float, float, float, float] | None:
-    """Rough model-space extent (x/y min/max) from the drawing's points, for CRS detection."""
+def _probe_center(dxf: Path) -> tuple[float, float] | None:
+    """Median x/y of the drawing's geometry (robust to stray objects far from the site).
+
+    Plans often carry a few objects in another grid or at the origin; a bounding-box centre
+    would then land nowhere, the median of the vertices lands on the site.
+    """
     import ezdxf
-    from ezdxf import bbox, recover
+    import numpy as np
+    from ezdxf import recover
 
     try:
         doc, _ = recover.readfile(str(dxf))
     except (OSError, ezdxf.DXFStructureError) as exc:
         raise CadError(f"Cannot read DXF: {exc}") from exc
-    ext = bbox.extents(doc.modelspace(), fast=True)
-    if not ext.has_data:
+    pts: list[tuple[float, float]] = []
+    for e in doc.modelspace():
+        kind = e.dxftype()
+        if kind == "LINE":
+            pts.append((e.dxf.start.x, e.dxf.start.y))
+        elif kind == "LWPOLYLINE":
+            pts.extend((p[0], p[1]) for p in list(e.get_points())[:5])
+        elif kind == "POLYLINE":
+            pts.extend((v.dxf.location.x, v.dxf.location.y) for v in list(e.vertices)[:5])
+        elif kind in ("INSERT", "TEXT", "MTEXT", "CIRCLE"):
+            loc = e.dxf.insert if kind != "CIRCLE" else e.dxf.center
+            pts.append((loc.x, loc.y))
+    if not pts:
         return None
-    return (ext.extmin.x, ext.extmin.y, ext.extmax.x, ext.extmax.y)
+    arr = np.array(pts)
+    return float(np.median(arr[:, 0])), float(np.median(arr[:, 1]))
 
 
 def detect_crs(
-    extent: tuple[float, float, float, float] | None,
+    center: tuple[float, float] | None,
     candidates: list[str],
     region_bbox: list[float] | None,
 ) -> tuple[str | None, list[dict[str, Any]]]:
-    """First candidate CRS whose extent centre lands inside ``region_bbox`` (lon/lat)."""
+    """First candidate CRS that places ``center`` inside ``region_bbox`` (lon/lat).
+
+    Candidates are EPSG codes or PROJ strings (for known mislabelled local grids).
+    """
     tried: list[dict[str, Any]] = []
-    if not extent:
+    if not center:
         return None, tried
-    cx, cy = (extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2
+    cx, cy = center
     for crs in candidates:
         try:
             lon, lat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True).transform(cx, cy)
@@ -116,6 +137,31 @@ def detect_crs(
         if inside:
             return crs, tried
     return None, tried
+
+
+def keep_near(drawing: sv.SurveyDrawing, center: tuple[float, float], radius: float) -> int:
+    """Drop geometry farther than ``radius`` from ``center`` (in place); returns items dropped."""
+    import numpy as np
+    from shapely.geometry import Point
+
+    cx, cy = center
+    before = len(drawing.points) + len(drawing.contours) + len(drawing.boundaries)
+    if len(drawing.points):
+        d = np.hypot(drawing.points[:, 0] - cx, drawing.points[:, 1] - cy)
+        drawing.points = drawing.points[d <= radius]
+    drawing.contours = [
+        (z, pts)
+        for z, pts in drawing.contours
+        if abs(pts[0][0] - cx) + abs(pts[0][1] - cy) <= radius
+    ]
+    zone = Point(cx, cy).buffer(radius)
+    drawing.boundaries = [b for b in drawing.boundaries if b.polygon.within(zone)]
+    drawing.labels = [
+        lb for lb in drawing.labels if abs(lb["x"] - cx) + abs(lb["y"] - cy) <= 2 * radius
+    ]
+    if drawing.points.size == 0:
+        drawing.point_source = "none"
+    return before - (len(drawing.points) + len(drawing.contours) + len(drawing.boundaries))
 
 
 def _shares(free_m2: float, below_max: float, below_costly: float) -> dict[str, Any]:
@@ -146,7 +192,8 @@ def process_plan(
     out_dir.mkdir(parents=True, exist_ok=True)
     dxf = to_dxf(src, out_dir)
     candidates = [crs] if crs else (cfg.get("crs_candidates") or [cfg["crs"]])
-    found, tried = detect_crs(_probe_extent(dxf), candidates, cfg.get("region_bbox_wgs84"))
+    center = _probe_center(dxf)
+    found, tried = detect_crs(center, candidates, cfg.get("region_bbox_wgs84"))
     summary: dict[str, Any] = {
         "file": src.name,
         "dxf": dxf.name,
@@ -162,9 +209,9 @@ def process_plan(
         _write(out_dir / "summary.json", summary)
         return summary
 
-    drawing = sv.read_dxf(
-        dxf, found, contour_layer_hint=cfg.get("contour_layer_hint", "CURVA"), require_terrain=False
-    )
+    hints = cfg.get("contour_layer_hints") or [cfg.get("contour_layer_hint", "CURVA")]
+    drawing = sv.read_dxf(dxf, found, contour_layer_hint=hints, require_terrain=False)
+    summary["dropped_far_objects"] = keep_near(drawing, center, CLUSTER_RADIUS_M)
     summary["layers"] = dict(sorted(drawing.layers.items(), key=lambda kv: -kv[1])[:40])
     summary["points"] = len(drawing.points)
     summary["point_source"] = drawing.point_source

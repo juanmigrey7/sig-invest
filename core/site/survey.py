@@ -82,15 +82,15 @@ def read_dxf(
     path: str | Path,
     crs: str,
     *,
-    contour_layer_hint: str = "CURVA",
+    contour_layer_hint: str | list[str] = "CURVA",
     require_terrain: bool = True,
 ) -> SurveyDrawing:
     """Read terrain, contours, boundary candidates and labels from a DXF survey.
 
     ``crs`` is the coordinate system of the drawing (e.g. ``"EPSG:6256"``). Contour layers
-    are those whose name contains ``contour_layer_hint`` (case-insensitive) and whose
-    polylines carry a non-zero elevation. With ``require_terrain=False`` a flat plan (no 3D
-    data) is accepted and returns an empty point array, so its boundaries can still be used.
+    are those whose name contains ``contour_layer_hint`` (one text or a list; case-insensitive)
+    and whose polylines carry a non-zero elevation. With ``require_terrain=False`` a flat plan
+    (no 3D data) is accepted and returns an empty point array, so its boundaries can still be used.
     """
     import ezdxf  # local import: optional dependency of the survey feature only
     from ezdxf import path as zpath
@@ -110,7 +110,8 @@ def read_dxf(
     boundaries: list[BoundaryCandidate] = []
     labels: list[dict[str, Any]] = []
     layers: dict[str, int] = {}
-    hint = contour_layer_hint.lower()
+    hints = [contour_layer_hint] if isinstance(contour_layer_hint, str) else contour_layer_hint
+    hints = [h.lower() for h in hints]
 
     for e in msp:
         layer = e.dxf.layer
@@ -127,7 +128,7 @@ def read_dxf(
         elif kind == "LWPOLYLINE":
             pts = [(float(p[0]), float(p[1])) for p in e.get_points()]
             z = float(e.dxf.elevation)
-            if hint in layer.lower() and z and len(pts) > 1:
+            if any(h in layer.lower() for h in hints) and z and len(pts) > 1:
                 contours.append((z, pts))
                 cont_pts.extend((x, y, z) for x, y in pts)
             elif e.closed and len(pts) >= 3:

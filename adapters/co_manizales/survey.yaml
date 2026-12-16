@@ -9,6 +9,8 @@ crs: "EPSG:6256"
 
 # Layers whose name contains this text hold contour lines (case-insensitive).
 contour_layer_hint: "CURVA"
+# Dossier plans: any of these (Civil 3D exports use C-TOPO-MAJR / C-TOPO-MINR).
+contour_layer_hints: ["CURVA", "C-TOPO", "CONTOUR", "CURVAS"]
 
 # DEM resolution (m). 1 m is plenty for 1 m contours and keeps memory tiny.
 cell_m: 1.0
@@ -32,6 +34,15 @@ steep_cost_premium: 0.15
 # in order and keeping the first one that places the drawing inside region_bbox_wgs84.
 # 6256 = Manizales urban grid; 3116 = MAGNA-SIRGAS Colombia Bogota zone (older/rural plans);
 # 9377 = MAGNA-SIRGAS origen nacional (CTM12, current national standard).
-crs_candidates: ["EPSG:6256", "EPSG:3116", "EPSG:9377"]
+#
+# Last candidate: CTM12 parameters with central meridian 70 W instead of 73 W. Found on the
+# Guadalajara planimetry (2024): labelled "Origen Unico Nacional" but its coordinates only land
+# on the property with lon_0 = -70 (with -73 they fall ~330 km west, in the sea). UNVERIFIED as
+# a general pattern; it is tried only after the official grids fail. The detected CRS is shown.
+crs_candidates:
+  - "EPSG:6256"
+  - "EPSG:3116"
+  - "EPSG:9377"
+  - "+proj=tmerc +lat_0=4 +lon_0=-70 +k=0.9992 +x_0=5000000 +y_0=2000000 +ellps=GRS80 +units=m +no_defs"
 # Caldas and surroundings (lon/lat min/max). A plan outside it is reported, not guessed.
 region_bbox_wgs84: [-76.2, 4.6, -74.4, 5.9]

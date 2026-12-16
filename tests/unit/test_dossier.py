@@ -98,11 +98,11 @@ def test_store_files_uploads_and_paths(tmp_path: Path) -> None:
 def test_crs_detection() -> None:
     region = [-76.2, 4.6, -74.4, 5.9]
     cands = ["EPSG:6256", "EPSG:3116", "EPSG:9377"]
-    ext_6256 = (1177000.0, 1049500.0, 1177400.0, 1049750.0)
+    ext_6256 = (1177200.0, 1049600.0)
     assert cad.detect_crs(ext_6256, cands, region)[0] == "EPSG:6256"
-    ext_3116 = (844300.0, 1049400.0, 844600.0, 1049700.0)
+    ext_3116 = (844450.0, 1049550.0)
     assert cad.detect_crs(ext_3116, cands, region)[0] == "EPSG:3116"
-    crs, tried = cad.detect_crs((0.0, 0.0, 100.0, 100.0), cands, region)
+    crs, tried = cad.detect_crs((50.0, 50.0), cands, region)
     assert crs is None and len(tried) == 3
 
 
