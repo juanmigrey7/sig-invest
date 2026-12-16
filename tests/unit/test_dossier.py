@@ -140,3 +140,18 @@ def test_api_create_upload_evaluate(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert c.get(f"/dossiers/{slug}/files/docs/nota.md").text == "# Nota"
     assert c.get(f"/dossiers/{slug}/files/../../x").status_code in (400, 404)
     assert c.delete(f"/dossiers/{slug}/scenarios/Mi caso").json() == {"removed": True}
+
+
+def test_restriction_exempt_classes_from_adapter_config():
+    """Low/medium rural landslide classes do not count as restrictions (adapter config)."""
+    from pathlib import Path
+
+    from core.interpret.engine import load_config
+    from core.site.analysis import SiteAnalyzer
+
+    cfg = load_config(Path("adapters/co_manizales/interpretation.yaml"))
+    exempt = SiteAnalyzer(market="co_manizales", srid=9377, interpretation=cfg)._exempt_classes()
+    assert "mzl.r.landslide_risk|BAJA" in exempt
+    assert "mzl.r.landslide_risk|MEDIA" in exempt
+    assert not any(e.endswith("|ALTA") for e in exempt)
+    assert SiteAnalyzer(market="x", srid=9377)._exempt_classes() == []
