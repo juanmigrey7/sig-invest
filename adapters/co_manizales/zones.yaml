@@ -1,0 +1,288 @@
+# Zone scoring for Manizales ("Explorar zonas", step 1 of the zone proposal, 2026-12-14).
+# Read by core/zones (market-agnostic). Labels and explanations are in Spanish for the owner.
+# Every score is a city percentile (0-100) unless `scale` is given. Pillar scores are
+# "higher = better for the investor" (the risk pillar is graded as *safety*).
+#
+# ESTIMATED inputs (judgement, to be calibrated): the scores per treatment and per activity
+# area, the "underused" rule, the raster class -> severity mapping, the profile weights.
+
+version: 1
+
+grid:
+  cell_edge_m: 150                 # hexagon edge; ~5.8 ha per cell
+  study_area_layers: [mzl.u.perimeter]
+  min_land_share: 0.25             # drop cells with less than 25 % of their area inside
+
+parcels:
+  built_area_attr: area_construida_m2
+  lot_area_attr: area_lote_privada_m2
+  use_attr: destino_economico
+  # UNVERIFIED (2026-12-14): the municipal layer publishes destino_economico as numbers with no
+  # domain. Inferred by matching 2026 parcels against the 2021 IGAC open register (letters A-T):
+  # 13 and 15 ~ R "lote urbanizable no urbanizado"; 12 and 14 are mixed (lots and houses), so
+  # they count as vacant only when they have no built area (the general rule); 60 is a
+  # horizontal-property unit (parking/storage, median 2.6 m2), never a vacant lot.
+  # Replace with the official MASORA dictionary once obtained.
+  vacant_use_patterns: [LOTE]
+  vacant_use_codes: ["13", "15"]
+  excluded_use_codes: ["60"]
+  underused_ratio: 0.5             # built area below half the lot area (and not vacant)
+
+pillars:
+  norma:
+    label: Potencial normativo
+    description: Cuánto deja construir la norma del POT frente a lo que hay construido hoy.
+  suelo:
+    label: Suelo útil
+    description: Qué parte del suelo está libre de restricciones y cuánto suelo vacío hay.
+  mercado:
+    label: Mercado
+    description: Señales de demanda y actividad (valor del suelo, licencias, servicios).
+  catalizadores:
+    label: Catalizadores
+    description: Qué empuja el valor hacia arriba (valorización reciente, obras, cable).
+  riesgo:
+    label: Seguridad (menos riesgo)
+    description: Nota alta = poco riesgo de deslizamiento o inundación.
+
+indicators:
+  # --- Potencial normativo --------------------------------------------------------------
+  - key: treatment_score
+    pillar: norma
+    kind: zoning_attribute_score
+    label: Tratamiento urbanístico
+    explain: Desarrollo y Renovación permiten proyectos nuevos; Conservación casi no.
+    layers: [mzl.u.zoning]
+    attribute: treatment
+    scores:
+      development: 100
+      renewal_redevelopment: 90
+      renewal_reactivation: 80
+      consolidation: 55
+      integral_upgrading: 35
+      conservation: 10
+    weight: 2
+    valuation: estimated
+    scale: [0, 100]
+
+  - key: activity_score
+    pillar: norma
+    kind: zoning_attribute_score
+    label: Área de actividad
+    explain: Usos mixtos y ejes permiten vivienda, comercio y servicios.
+    layers: [mzl.u.zoning]
+    attribute: canonical_class
+    scores: {mixed_use: 100, structuring_axis: 90, residential: 65, industrial: 50}
+    weight: 1
+    valuation: estimated
+    scale: [0, 100]
+
+  - key: underused_share
+    pillar: norma
+    kind: parcel_share
+    filter: underused
+    label: Predios subutilizados
+    explain: Parte del suelo con predios construidos a menos de la mitad de su lote.
+    unit: share
+    weight: 1.5
+    valuation: estimated
+
+  # --- Suelo útil -----------------------------------------------------------------------
+  - key: restricted_share
+    pillar: suelo
+    kind: layer_cover_share
+    label: Suelo con restricciones
+    explain: ATG y protección hidráulica (no edificables o con obras especiales).
+    unit: share
+    layers: [mzl.u.atg, mzl.u.hydraulic_protection, mzl.u.hydraulic_protection_buffer]
+    direction: -1
+    scale: [0, 1]
+    weight: 2
+
+  - key: vacant_share
+    pillar: suelo
+    kind: parcel_share
+    filter: vacant
+    label: Suelo en lotes vacíos
+    explain: Parte del suelo en predios sin área construida según el catastro.
+    unit: share
+    weight: 1
+
+  - key: large_vacant_lots
+    pillar: suelo
+    kind: parcel_count
+    filter: vacant
+    min_area_m2: 1000
+    label: Lotes vacíos de 1.000 m² o más
+    unit: lotes
+    weight: 1
+
+  # --- Mercado --------------------------------------------------------------------------
+  - key: land_value_2026
+    pillar: mercado
+    kind: polygon_attribute_mean
+    label: Valor catastral del suelo 2026
+    explain: Valor fiscal por m² de la zona homogénea; no es valor comercial.
+    unit: COP/m²
+    layers: [mzl.ctx.land_value_zones]
+    attribute: valor_metro_2026
+    weight: 1.5
+
+  - key: licensing_500m
+    pillar: mercado
+    kind: feature_count_within
+    label: Trámites de curaduría a 500 m (2023)
+    explain: Dónde los constructores ya están pidiendo licencias.
+    unit: trámites
+    layers: [mzl.ctx.licensing_2023]
+    distance_m: 500
+    weight: 1.5
+
+  - key: equipment_500m
+    pillar: mercado
+    kind: feature_count_within
+    label: Equipamientos a 500 m
+    unit: equipamientos
+    layers: [mzl.ctx.equipment]
+    distance_m: 500
+    weight: 1
+
+  - key: offers_in_cell
+    pillar: mercado
+    kind: property_count
+    label: Remates y anuncios dentro de la zona
+    unit: inmuebles
+    channels: [auction, listing]
+    weight: 0                      # shown in the card, not scored (too few listings yet)
+
+  # --- Catalizadores --------------------------------------------------------------------
+  - key: land_value_growth
+    pillar: catalizadores
+    kind: polygon_attribute_growth
+    label: Subida del valor catastral 2022→2026
+    explain: >-
+      Cuánto subió el valor fiscal del suelo en cuatro años. Hoy subió igual en toda la
+      ciudad (+15,65 %, un reajuste general), así que no distingue zonas y no suma a la nota.
+    unit: share
+    layers: [mzl.ctx.land_value_zones]
+    attribute: valor_metro_2026
+    attribute_from: valor_metro_2022
+    # Verified 2026-12-14: 2026/2022 = 1.1565 for every one of the 76 zones (82,876 points),
+    # i.e. a city-wide indexation, not zone momentum. Informative only until values diverge.
+    weight: 0
+
+  - key: public_works_1km
+    pillar: catalizadores
+    kind: feature_count_within
+    label: Proyectos de la Alcaldía a 1 km (2025)
+    unit: proyectos
+    layers: [mzl.ctx.public_works_2025]
+    distance_m: 1000
+    weight: 1.5
+
+  - key: equipment_proposed_1km
+    pillar: catalizadores
+    kind: feature_count_within
+    label: Equipamientos propuestos por el POT a 1 km
+    explain: Sin dato propio todavía; la capa publicada repite los equipamientos existentes.
+    unit: equipamientos
+    layers: [mzl.ctx.equipment_proposed]
+    distance_m: 1000
+    # Verified 2026-12-14: POT layer 85 is identical to layer 84 (existing equipment), so it
+    # carries no "proposed" signal. Informative only until a real proposed layer is found.
+    weight: 0
+
+  - key: cable_distance
+    pillar: catalizadores
+    kind: distance_to_nearest
+    label: Distancia al cable aéreo
+    unit: m
+    layers: [mzl.ctx.cable]
+    max_m: 3000
+    direction: -1
+    weight: 1
+
+  # --- Seguridad (menos riesgo) ---------------------------------------------------------
+  - key: landslide_hazard
+    pillar: riesgo
+    kind: raster_sample
+    label: Amenaza por deslizamiento (plano U-4)
+    explain: Muestra en un punto de la zona; la leyenda del raster está sin verificar.
+    layers: [mzl.u.landslide_hazard]
+    severity: {low: 100, medium: 50, high: 0}
+    scale: [0, 100]
+    weight: 2
+    valuation: estimated
+
+  - key: landslide_risk
+    pillar: riesgo
+    kind: raster_sample
+    label: Riesgo por deslizamiento (plano U-5)
+    layers: [mzl.u.landslide_risk]
+    severity: {low: 100, medium: 50, high: 0}
+    scale: [0, 100]
+    weight: 1
+    valuation: estimated
+
+  - key: flood_share
+    pillar: riesgo
+    kind: layer_cover_share
+    label: Suelo con retiro por inundación o alto riesgo
+    unit: share
+    layers: [mzl.u.flood_hydrologic_setback, mzl.u.flood_geologic_setback,
+             mzl.u.risk_treatment_adjustments]
+    direction: -1
+    scale: [0, 1]
+    weight: 1.5
+
+  - key: value_capture_share
+    pillar: riesgo
+    kind: layer_cover_share
+    label: Suelo con participación en plusvalía
+    explain: Puede generar un cobro al licenciar o vender.
+    unit: share
+    layers: [mzl.u.value_capture_areas]
+    weight: 0                      # informative
+
+profiles:
+  desarrollar:
+    label: Desarrollar un proyecto
+    description: Buscar suelo para construir o aportar a un proyecto.
+    weights: {norma: 30, suelo: 25, mercado: 25, catalizadores: 10, riesgo: 10}
+  valorizacion:
+    label: Valorización (comprar y esperar)
+    description: Zonas que deberían subir de valor en los próximos años.
+    weights: {norma: 15, suelo: 10, mercado: 20, catalizadores: 40, riesgo: 15}
+  renta:
+    label: Renta (arrendar)
+    description: Zonas con demanda y servicios para arrendar.
+    weights: {norma: 5, suelo: 5, mercado: 50, catalizadores: 20, riesgo: 20}
+  remates:
+    label: Remates
+    description: Zonas seguras y líquidas para comprar barato y revender.
+    weights: {norma: 10, suelo: 10, mercado: 40, catalizadores: 15, riesgo: 25}
+
+default_profile: desarrollar
+
+classes:
+  # First real run (2026-12-14): with fixed thresholds (green >= 60) half of the city was
+  # green, so the colour classes are relative: green = best 15 % of the zones for the chosen
+  # profile, yellow = down to the median, red = the lower half.
+  mode: rank
+  green_top: 0.15
+  yellow_top: 0.5
+  green: 60
+  yellow: 40
+  min_confidence: 0.5
+
+to_verify:
+  - Índice de construcción, altura y cesiones del ámbito normativo (ficha del POT o concepto de norma de Planeación).
+  - Certificado de tradición y libertad de cualquier predio concreto.
+  - Estudio geotécnico y topografía antes de comprar o aportar suelo en ladera.
+  - Precios reales de venta (no solo pedidos) en la zona.
+  - Estado del ajuste excepcional del POT (Decreto Legislativo 1422 de 2026).
+
+notes:
+  - "Nota por percentil: 80 = mejor que el 80 % de las zonas de Manizales en ese indicador."
+  - "Valor catastral: es el valor fiscal (base del predial), no el precio de mercado."
+  - "Licencias 2023 y proyectos de la Alcaldía 2025 son fotos de esas fechas."

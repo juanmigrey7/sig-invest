@@ -47,6 +47,9 @@ semaforo:
                    {fact: raster.landslide_risk.high_pct, gte: 25}]}
       color: amarillo
       reason: "Una parte importante del lote aparece en amenaza o riesgo ALTO por deslizamiento (muestra estimada, leyenda no verificada)."
+    - when: {fact: slope.free_gt40_pct, gte: 50}
+      color: amarillo
+      reason: "La mitad o más del área libre tiene pendiente de 40 o más (muestra estimada)."
     - when: {fact: zoning.norm_code, missing: true}
       color: amarillo
       reason: "No hay norma urbana cargada para este lote (posible suelo rural o fuera de la capa)."
@@ -88,7 +91,7 @@ rules:
     text: "Está dentro del perímetro urbano."
   - id: large_free_area
     list: puntos_a_favor
-    when: {fact: restrictions.free_m2, gte: 2000}
+    when: {all: [{fact: restrictions.free_m2, gte: 2000}, {fact: site.area_m2, missing: true}]}
     text: "Quedan unos {restrictions.free_m2:,} m² sin restricciones poligonales cargadas, un área grande para un proyecto."
   - id: low_restriction
     list: puntos_a_favor
@@ -206,20 +209,113 @@ rules:
     text: "Cargar la ficha normativa de {zoning.norm_code} (índices de ocupación y construcción, alturas, cesiones) para estimar cuánto se puede construir en el área libre."
   - id: next_residual
     list: siguientes_analisis
+    when: {fact: valuation.base_per_m2, missing: true}
     text: "Valor residual del lote: lo que vale el suelo según lo que se puede construir, los precios de venta y los costos."
   - id: next_comparables
     list: siguientes_analisis
+    when: {fact: comparables.apartment.n, missing: true}
     text: "Comparables de mercado en la zona (ofertas de lotes y de proyectos nuevos)."
   - id: next_assembly
     list: siguientes_analisis
-    when: {fact: zoning.treatment, eq: development}
+    when: {all: [{fact: zoning.treatment, eq: development},
+                 {any: [{fact: site.parcel_count, missing: true}, {fact: site.parcel_count, lt: 2}]}]}
     text: "Englobe con predios vecinos: área total, área libre conjunta y forma del lote resultante."
   - id: next_slope
     list: siguientes_analisis
+    when: {fact: slope.gt30_pct, missing: true}
     text: "Pendientes del terreno con un modelo de elevación gratuito, para ubicar la parte construible."
   - id: next_frontage
     list: siguientes_analisis
     text: "Frentes reales sobre las vías (con topografía o con los linderos de la escritura)."
+
+  # ------------------------------------------------------------------ áreas trazadas (core/site)
+  # Facts: site.area_m2 · site.parcel_count · site.non_private_pct|m2 · site.buildable_m2 ·
+  # site.partial_parcels · slope.gt30_pct · slope.free_gt30_pct · slope.free_gt40_pct ·
+  # hazard.free_high_pct · context.<key> · context.<key>.max · comparables.<kind>.median_m2|n ·
+  # comparables.same_lot_count · comparables.auctions_n · valuation.base_per_m2 ·
+  # valuation.base_pv_per_m2 · valuation.low_per_m2 · valuation.high_per_m2 ·
+  # valuation.price_source (comparables | assumption)
+  - id: site_buildable
+    list: puntos_a_favor
+    when: {fact: site.buildable_m2, gte: 1000}
+    text: "Quedan unos {site.buildable_m2:,} m² libres de restricciones y dentro de predios privados (área aprovechable estimada, antes de pendientes y retiros)."
+  - id: site_buildable_small
+    list: puntos_en_contra
+    when: {fact: site.buildable_m2, lt: 1000}
+    text: "Solo quedan unos {site.buildable_m2:,} m² libres de restricciones dentro de predios privados: poco para un proyecto."
+  - id: site_non_private
+    list: puntos_en_contra
+    when: {fact: site.non_private_pct, gte: 10}
+    text: "El {site.non_private_pct:.0f} % del área trazada ({site.non_private_m2:,} m²) no pertenece a ningún predio del catastro (vías o espacio público): no cuenta como lote."
+  - id: site_assembly
+    list: que_falta_verificar
+    when: {fact: site.parcel_count, gte: 2}
+    text: "El área toca {site.parcel_count} predios del catastro: es un englobe. Hay que confirmar quién es dueño de cada uno (certificados de tradición) y si los vecinos aceptan."
+  - id: site_partial
+    list: que_falta_verificar
+    when: {fact: site.partial_parcels, gte: 1}
+    text: "{site.partial_parcels} predio(s) quedan solo en parte dentro del trazado: revise si el dibujo coincide con los linderos reales."
+  - id: slope_steep_free
+    list: puntos_en_contra
+    when: {fact: slope.free_gt30_pct, gte: 40}
+    text: "En el área libre, cerca del {slope.free_gt30_pct:.0f} % de los puntos tiene pendiente de 30 o más (estimado): construcción en ladera, más costosa, y el índice de construcción real puede bajar."
+  - id: slope_gentle_free
+    list: puntos_a_favor
+    when: {fact: slope.free_gt30_pct, lt: 20}
+    text: "El área libre es poco empinada: solo el {slope.free_gt30_pct:.0f} % de los puntos tiene pendiente de 30 o más (estimado)."
+  - id: hazard_high_free
+    list: puntos_en_contra
+    when: {fact: hazard.free_high_pct, gte: 10}
+    text: "Dentro del área libre, cerca del {hazard.free_high_pct:.0f} % de los puntos está en amenaza ALTA por deslizamiento (estimado; leyenda no verificada)."
+  - id: context_value_capture
+    list: puntos_en_contra
+    when: {fact: context.value_capture, gte: 1}
+    text: "Hay {context.value_capture} predio(s) con efecto de plusvalía dentro del área: puede generarse cobro de plusvalía al licenciar o vender."
+  - id: context_public_works
+    list: puntos_a_favor
+    when: {fact: context.public_works_1km, gte: 1}
+    text: "Hay {context.public_works_1km} proyecto(s) de la Alcaldía a menos de 1 km (capa de mayo de 2025): posibles catalizadores de valorización; revise cuáles y su estado."
+  - id: context_utilities
+    list: puntos_a_favor
+    when: {all: [{fact: context.water_network_80m, gte: 1}, {fact: context.sewer_network_80m, gte: 1}]}
+    text: "Hay redes de acueducto y de alcantarillado a menos de 80 m del área."
+  - id: context_no_utilities
+    list: que_falta_verificar
+    when: {any: [{fact: context.water_network_80m, eq: 0}, {fact: context.sewer_network_80m, eq: 0}]}
+    text: "No aparecen redes de acueducto o alcantarillado a menos de 80 m: pedir disponibilidad de servicios a Aguas de Manizales."
+  - id: context_licensing
+    list: puntos_a_favor
+    when: {fact: context.licensing_activity_1km, gte: 50}
+    text: "Zona con actividad constructora: {context.licensing_activity_1km:,} actuaciones de curaduría a menos de 1 km (reporte de 2023)."
+  - id: context_cadastral_value
+    list: que_falta_verificar
+    when: {fact: context.cadastral_land_value.max, exists: true}
+    text: "El valor catastral del terreno en la zona es de hasta {context.cadastral_land_value.max:,.0f} pesos/m² (base del predial, no es valor comercial)."
+  - id: same_lot_listed
+    list: que_falta_verificar
+    when: {fact: comparables.same_lot_count, gte: 1}
+    text: "Hay {comparables.same_lot_count} anuncio(s) de lote muy cerca con un área casi igual: ¿es este mismo lote publicado? Ese precio dice cuánto pide el vendedor, no cuánto vale."
+  - id: lots_nearby
+    list: que_falta_verificar
+    when: {fact: comparables.lot.median_m2, exists: true}
+    text: "Lotes en venta cerca: mediana de {comparables.lot.median_m2:,} pesos/m² pedidos ({comparables.lot.n} anuncio(s), sin contar el que podría ser este mismo lote; precio pedido, no de cierre)."
+  - id: valuation_base
+    list: que_falta_verificar
+    when: {fact: valuation.base_per_m2, exists: true}
+    text: "Valor residual estimado del suelo: unos {valuation.base_per_m2:,} pesos por m² bruto en el escenario base (rango {valuation.low_per_m2:,} a {valuation.high_per_m2:,}); si se aporta a un proyecto y se paga al final, equivale hoy a unos {valuation.base_pv_per_m2:,} pesos/m². Depende sobre todo del índice de construcción: confírmelo con la ficha normativa."
+  - id: valuation_assumed_price
+    list: que_falta_verificar
+    lowers_confidence: true
+    when: {fact: valuation.price_source, eq: assumption}
+    text: "El precio de venta de vivienda usado en el valor residual es un SUPUESTO: cargue anuncios de apartamentos cercanos (data/listings/manual.csv) para anclarlo al mercado."
+  - id: next_topo_geotech
+    list: siguientes_analisis
+    when: {fact: site.area_m2, exists: true}
+    text: "Levantamiento topográfico y estudio geotécnico preliminar del área libre: es lo más barato que reduce la mayor incertidumbre (cuánto se puede construir)."
+  - id: next_assisted
+    list: siguientes_analisis
+    when: {fact: site.area_m2, exists: true}
+    text: "Pedir a Claude una lectura del informe con sugerencias (botón 'Sugerencias de Claude', modo asistido sin costo)."
 
 glossary:
   - id: ambito_normativo

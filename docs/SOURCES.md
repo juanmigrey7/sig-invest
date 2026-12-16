@@ -85,6 +85,25 @@ Notes: U-4/U-5 urban landslide hazard/risk are rasters (UNVERIFIED as vectors). 
 - Background: per the brief and CLAUDE.md §3.3, the automated connector was **not built**. Options for the owner: (a) keep Fincaraíz manual only (he copies facts of listings he finds into `data/listings/manual.csv`, imported by `python -m core.listings.cli import --market co_manizales`); (b) e-mail alerts from saved searches (user-initiated, later step); (c) ask Fincaraíz for written permission / a data agreement; (d) accept the risk and run a very low-rate crawler (not recommended).
 - Raw copies kept privately in `data/raw/fincaraiz_terms/` (gitignored).
 
+## Context layers for zone scoring (catalogued 2026-12-14, first ingest pending on the owner's machine)
+
+Same server and rules as the catalogue above. Only the object id (and, for land values, the zone code and value per year) is requested; geometry is used for counts and distances. Field lists are minimal and must be confirmed against each layer's `?f=json` before the first ingest (UNVERIFIED until then).
+
+| key | what | path | used for |
+|---|---|---|---|
+| `mzl.ctx.land_value_zones` | Zonas homogéneas económicas, valor catastral del suelo por m² 2022-2026 (MASORA) | `PLANEACION/AEPE_MASORA_m2_ZonasHomogeneasEconomicas/MapServer/0` | Market level (2026) and momentum (2022→2026). Fiscal value, not market value |
+| `mzl.ctx.licensing_2023` | Actuaciones de curadurías (reporte 8-ago-2023) | `Hosted/REPORTE_ACTUACIONES_CURADURIAS_08ago2023/FeatureServer/0` | Developer activity within 500 m |
+| `mzl.ctx.public_works_2025` | Proyectos de la Alcaldía (15-may-2025) | `Hosted/PROYECTOS_ALCALDIA_DE_MANIZALES_15may2025/FeatureServer/0` | Public works within 1 km |
+| `mzl.ctx.equipment` | Equipamientos colectivos existentes (POT) | `20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/84` | Services within 500 m |
+| `mzl.ctx.equipment_proposed` | Equipamientos propuestos (POT) | `20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/85` | Planned services within 1 km |
+| `mzl.ctx.cable` | Cable aéreo | `20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/131` | Distance to the cable |
+
+Paths come from the live queries of the validation-lot analysis (2026-12-12/13, `lotes/METODO_ANALISIS_LOTE.md`).
+
+## Area analysis: live context queries (2026-12-13)
+
+`adapters/co_manizales/site_context.yaml` lists the municipal ArcGIS layers queried for a drawn area (polygon simplified to ≤ 150 vertices, `returnCountOnly` except the land-value zone): cadastral land value (`PLANEACION/AEPE_MASORA_m2_ZonasHomogeneasEconomicas/MapServer/0`, fields `codigo_zona_geoeconomica`, `valor_metro_2026`), value capture 2022, Alcaldía projects (May 2025) and curaduría actions (Aug 2023) within 1 km, POT equipment (84/85), water/sewer networks (140/145) within 80 m, cable (131) within 500 m. Paths come from the manual analysis of 2026-12-12/13; they are reachable only from Colombia (owner's machine). Same polite client as the harvester (cache, ≥ 1 s, stop on 403/429). Slope raster D-2B (`20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/230`) is sampled like U-4/U-5. Orthophoto 2021 tiles (`Ortofotomapas/2020_ORTOFOLIDAR_2021/MapServer/export`) are requested by the owner's browser only while the layer is switched on.
+
 ## Rama Judicial Publicaciones Procesales: route check (2026-12-14)
 
 - Explored from the owner's Chrome in Colombia (the cloud sandbox gets a proxy refusal for this host; `190.217.24.112` did not load).

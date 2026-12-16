@@ -185,6 +185,8 @@ penalties: {high_risk_zone: -0.30, share_fraction: -0.20, missing_area: -0.10}
 ```
 Missing component → weight redistributed and `confidence` reduced; score never computed when price or location is missing (goes to review). Every `Score` stores its component breakdown, weights version, zoning version and input hash → recomputable and explainable in the viewer.
 
+**Zone index (2026-12-14).** Before property-level scores, cells of a hexagonal grid are graded on five pillars (normative potential, usable land, market, catalysts, safety) from generic indicator kinds declared per market in `adapters/<market>/zones.yaml`; see `core/zones` and docs/DECISIONS.md. A property's opportunity (later step) = zone index × its own price spread.
+
 ---
 
 ## 6. Incremental plan (aligned with PHASES.md)
@@ -220,3 +222,7 @@ Changes vs. PHASES.md, with reasons:
 - `headline` per colour and a standing `disclaimer`.
 
 The core holds no wording or thresholds; adding a market means adding its YAML. The viewer legend works the same way (`legend.yaml`, served at `/legend`; the viewer draws with those colours). Endpoints: `GET /parcels/{code}/interpretation`, `GET /legend`.
+
+## 9. Area analysis ("Analizar un área")
+
+Any polygon (drawn in the viewer, imported from a Google Earth KML/KMZ, or the union of cadastral parcels) is stored in `sig.site` and analysed by `core/site/analysis.py::SiteAnalyzer`. The core stays market-agnostic: the adapter provides the metric CRS, the raster sampler (`RASTER_SAMPLER`), the live context provider (`SITE_CONTEXT`, a `SiteContextProvider` that never raises), `interpretation.yaml` (rules, including `site.*`, `slope.*`, `context.*`, `comparables.*`, `valuation.*` facts) and `valuation.yaml` (residual model inputs, comparables radius). Reports are stored in `sig.site_analysis` and every creation/analysis writes `sig.audit_log`. Without `live=true` the analysis uses only the local database (no network). AI suggestions go through the assisted-mode inbox (`inbox/site_<id>.json` → `inbox/done/site_<id>.json`).

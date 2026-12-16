@@ -25,6 +25,7 @@ class ProviderKind(StrEnum):
     AUCTION_SOURCE = "auction_source"
     LISTING_SOURCE = "listing_source"
     MARKET_DATA_SOURCE = "market_data_source"
+    SITE_CONTEXT = "site_context"
     CATALYST_SOURCE = "catalyst_source"
     EXTRACTOR = "extractor"
     NOTIFIER = "notifier"
@@ -119,3 +120,16 @@ class Notifier(Protocol):
     """Delivers an alert through one channel."""
 
     def send(self, alert: dict[str, Any]) -> None: ...
+
+
+@runtime_checkable
+class SiteContextProvider(Protocol):
+    """Live, point-in-time facts about an arbitrary area (land value zone, nearby works...).
+
+    ``geometry`` is a GeoJSON (Multi)Polygon in EPSG:4326, already simplified by the core.
+    Each returned item is a dict with ``key``, ``title``, ``value``, ``valuation``
+    (observed/estimated), ``source_ref``, ``status`` (``ok`` or an error text) and ``note``.
+    A failing query must be reported as an item with an error status, never raised.
+    """
+
+    def context(self, geometry: dict[str, Any]) -> list[dict[str, Any]]: ...

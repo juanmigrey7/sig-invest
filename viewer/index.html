@@ -23,10 +23,97 @@
       <p id="search-msg" role="status"></p>
     </header>
 
+    <section id="sites">
+      <h2>Analizar un área</h2>
+      <p class="muted">Dibuje el lote sobre el mapa, importe un KML/KMZ hecho en Google Earth o
+        sume predios del catastro (englobe). El sistema calcula norma, restricciones, área libre,
+        pendientes, comparables y valor residual.</p>
+      <div class="btnrow">
+        <button type="button" id="draw-btn" class="small">✏️ Dibujar en el mapa</button>
+        <label class="small btnlike">📂 Importar KML/KMZ
+          <input type="file" id="kml-file" accept=".kml,.kmz,.geojson,.json" hidden></label>
+      </div>
+      <div id="draft" hidden>
+        <p id="draft-info" class="small"></p>
+        <input id="site-name" type="text" maxlength="120" placeholder="Nombre del área (opcional)">
+        <label class="row small"><input type="checkbox" id="site-live" checked> Consultar servidor
+          municipal (pendientes, amenaza, valor catastral, obras; 1–2 min)</label>
+        <div class="btnrow">
+          <button type="button" id="draw-undo" class="small">Deshacer punto</button>
+          <button type="button" id="draw-finish" class="small">Terminar</button>
+          <button type="button" id="draft-clear" class="small">Borrar</button>
+          <button type="button" id="site-analyze" class="primary">Analizar</button>
+        </div>
+      </div>
+      <p id="site-msg" class="small" role="status"></p>
+      <details class="rep">
+        <summary>Áreas guardadas</summary>
+        <div id="site-list"><p class="muted">Cargando…</p></div>
+      </details>
+      <details class="rep">
+        <summary>¿Cómo traer un lote desde Google Earth?</summary>
+        <ol class="small">
+          <li>En Google Earth (web o Pro) busque el lote y use <b>Agregar polígono</b> (o
+            <b>Agregar ruta</b>) para marcar sus esquinas.</li>
+          <li>Guárdelo: en Earth web, menú del proyecto → <b>Exportar como archivo KML</b>; en
+            Earth Pro, clic derecho sobre el polígono → <b>Guardar lugar como…</b> (KML o KMZ).</li>
+          <li>Aquí, pulse <b>Importar KML/KMZ</b>, revise el contorno y pulse <b>Analizar</b>.</li>
+          <li>Después puede descargar el resultado en KML (área libre y restricciones) y abrirlo
+            en Google Earth.</li>
+        </ol>
+      </details>
+    </section>
+
+    <section id="site-report" hidden>
+      <h2>Análisis del área <button type="button" id="site-close" class="linkbtn" title="Cerrar">✕</button></h2>
+      <div class="btnrow">
+        <a id="site-print" class="small btnlike" target="_blank" rel="noopener">🖨️ Informe completo</a>
+        <a id="site-kml" class="small btnlike">🌍 KML para Google Earth</a>
+        <button type="button" id="site-assist" class="small">💬 Sugerencias de Claude</button>
+      </div>
+      <div id="site-assist-body"></div>
+      <div id="site-report-body"></div>
+    </section>
+
     <details id="legend">
       <summary>¿Cómo leer el mapa?</summary>
       <div id="legend-body"><p class="muted">Cargando…</p></div>
     </details>
+
+    <section id="zones">
+      <h2>Explorar zonas</h2>
+      <label class="row"><input type="checkbox" id="zn-on"> Mostrar el mapa de oportunidad por zonas</label>
+      <div id="zn-body" hidden>
+        <form id="zone-filter" autocomplete="off" onsubmit="return false">
+          <label class="row">Para qué busco
+            <select id="zn-profile"></select></label>
+          <p id="zn-profile-desc" class="muted"></p>
+          <details id="zn-weights">
+            <summary>Ajustar la importancia de cada pilar</summary>
+            <div id="zn-sliders"></div>
+            <button type="button" id="zn-reset" class="small">Volver a los pesos del perfil</button>
+          </details>
+          <label class="row">Confianza mínima
+            <span><input type="range" id="zn-conf" min="0" max="100" step="10" value="50">
+            <output id="zn-conf-out">50 %</output></span></label>
+          <label class="row">Seguridad mínima (riesgo)
+            <span><input type="range" id="zn-safe" min="0" max="100" step="10" value="0">
+            <output id="zn-safe-out">sin filtro</output></span></label>
+          <label class="row"><input type="checkbox" id="zn-vacant"> Solo zonas con lotes vacíos de 1.000 m² o más</label>
+          <label class="row"><input type="checkbox" id="zn-advanced"> Modo avanzado (todos los indicadores y fuentes)</label>
+        </form>
+        <div class="zramp"><span>0 · poco atractiva</span><span>50</span><span>100 · muy atractiva</span></div>
+        <p class="muted">Gris: datos insuficientes. Nota por percentil frente al resto de Manizales.</p>
+        <h3>Top 10 zonas</h3>
+        <ol id="zn-top" class="ztop"></ol>
+        <p id="zn-run" class="muted"></p>
+      </div>
+    </section>
+
+    <section id="zone-info" hidden>
+      <h2>Zona</h2>
+      <div id="zone-body"></div>
+    </section>
 
     <section id="auctions">
       <h2>Remates judiciales</h2>
@@ -73,6 +160,8 @@
 
     <section id="layers">
       <h2>Capas</h2>
+      <label class="row small"><input type="checkbox" id="ortho-on"> Ortofoto 2021 de la Alcaldía
+        (foto aérea para trazar)</label>
       <div id="layer-list"><p class="muted">Cargando…</p></div>
     </section>
 
@@ -88,7 +177,7 @@
 
     <footer>
       <p class="muted">Datos: Alcaldía de Manizales (servidor SIG municipal) · catastro MASORA ·
-        avisos de remate publicados en La Patria · anuncios copiados a mano · cabeceras municipales DANE (DIVIPOLA).
+        ortofoto 2021 (Alcaldía) · avisos de remate publicados en La Patria · anuncios copiados a mano · cabeceras municipales DANE (DIVIPOLA).
         Información de referencia, no reemplaza el certificado de tradición ni el concepto de
         norma de Planeación.</p>
     </footer>

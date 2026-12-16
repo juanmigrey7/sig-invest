@@ -61,6 +61,7 @@ class LayerSpec:
     legal_act: str | None = None
     ingest: bool | str = True
     note: str | None = None
+    server: str = "MapServer"  # or FeatureServer (hosted layers)
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property

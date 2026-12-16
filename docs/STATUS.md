@@ -96,6 +96,29 @@ Known gaps / next: urban landslide rasters (U-4/U-5) not queryable yet; road-pla
 - Listings: migration 0007 (`listing_detail`), `core/listings` (store, price history and drops, cross-source match, parser-break check), manual CSV source, `GET /listings`, viewer layer "Anuncios (precio pedido)" with type and price filters, price per m², price history and possible duplicates. No real listings loaded yet.
 - Stubs: e-mail alerts (needs a dedicated mailbox) and Properati historical dataset (needs Kaggle/BigQuery access).
 
+**2026-12-14 — "Explorar zonas" (zone scoring, step 1).**
+
+- `core/zones`: hexagon grid (`ST_HexagonGrid`, 150 m edge, EPSG:9377) over the urban perimeter; ten generic indicator kinds (area-weighted category score, numeric mean and growth of a layer attribute, share covered by layers, counts and distance to features, vacant/underused parcel share and count, auctions/listings inside, raster class at a point); percentile scores; five pillars; four profiles; audit log on change.
+- `adapters/co_manizales/zones.yaml`: 19 indicators (4 informative); six new context layers in `layers.yaml` (two of them on ArcGIS FeatureServer; harvester now supports it).
+- Migration `0009` (`zone_run`, `zone_cell`). CLI: `python -m core.zones.cli build --market co_manizales [--skip-rasters]`.
+- API: `GET /zones/config`, `GET /zones`, `GET /zones/{cell}`. Viewer: "Explorar zonas" panel (profile, five weight sliders, minimum confidence and safety, vacant-lot filter, basic/advanced card, Top 10), open directly with `/?zonas=1`.
+- Sandbox checks: ruff + 112 tests green (synthetic town fixture), viewer rendered with Playwright on the synthetic run.
+- Pending on the owner's machine: ingest the six context layers (fields to verify against each layer's `?f=json`), list `destino_economico` values for the vacant rule, first real run (raster sampling ~1 request per cell).
+
+**2026-12-13 (night) — Area analysis ("Analizar un área"): any lot drawn on the map or imported from Google Earth.**
+
+What the owner asked: "señalar y trazar un predio desde una integración como la de Google Earth, y que nos dé un análisis bien completo". The manual playbook used for the Speletia lot (`lotes/METODO_ANALISIS_LOTE.md` in the project files) is now automatic for any polygon.
+
+- Input: draw on the map (click each corner over the 2021 municipal orthophoto, toggle in "Capas"), import a **KML/KMZ from Google Earth** (Pro or web; polygons and closed paths) or GeoJSON, or assemble cadastral parcels ("Sumar al englobe" / "Análisis completo de este predio").
+- Migration 0008: `sig.site`, `sig.site_analysis` (full report stored, every creation/analysis audited).
+- `core/site`: inputs (KML/KMZ/GeoJSON parsing, DTD refused), store, analysis, valuation. API `/sites` (parse, create, list, analyze, analysis, kml, assist, archive).
+- Report: parcels touched (englobe table, free m² per parcel), non-private share (roads), zoning, restriction union, free area and **aprovechable** (free ∩ private), slope + landslide hazard/risk sampled for the whole area **and for the free part**, live context (cadastral land-value zone, value capture, public works and curaduría activity within 1 km, equipment, water/sewer within 80 m, cable), nearby listings/auctions with "is this very lot advertised?" check, residual land value (3 scenarios, IC × cost sensitivity, present value if contributed as "aporte"), rule-based verdict and suggestions.
+- Outputs: sidebar report, printable page `informe.html?area=<id>` (PDF via the browser), **KML export** (area, free part, restrictions) to open in Google Earth.
+- "Sugerencias de Claude": assisted mode, writes `inbox/site_<id>.json`; the owner asks Claude Code to process the inbox; the answer is read from `inbox/done/` (no API cost).
+- Slope layer D-2B (POT layer 230) added as a sampled raster; its class attribute name is UNVERIFIED (matched as any `*.Clase`).
+- Verified in a Linux sandbox (PostGIS 3.4): 114 tests pass; the validation lot drawn as a polygon reproduces the manual numbers (8,088 m² restricted, 4,915 m² free) and the residual model gives 544 k COP/m² gross base / 290 k PV, as in the manual model. Viewer exercised with Playwright (KML import, hand drawing, report, printable page); no JS errors.
+- Not yet verified on the Lenovo: live queries (slope attribute, context service paths) against the municipal server, which is unreachable from the sandbox.
+
 **2026-12-14 — Rama Judicial auction source + data roadmap.**
 
 - New auction source `rama_judicial` (`adapters/co_manizales/auctions/rama_judicial.py`): Publicaciones Procesales list (Caldas, Remates) → detail → PDFs → text (`core/extract/pdf.py`, `pypdf`) → existing rule extractor + redaction. OECM rolling index handled (rows + OneDrive notice links). `PoliteFetcher.get_bytes` added for binary files.

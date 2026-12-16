@@ -78,13 +78,57 @@ def grid_points(
     return [(float(r.lon), float(r.lat)) for r in rows], round(size, 1)
 
 
+_GEOM_GRID = text(
+    """
+    WITH p AS (SELECT ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), :srid) AS g)
+    SELECT ST_X(ST_Transform(c, 4326)) AS lon, ST_Y(ST_Transform(c, 4326)) AS lat
+    FROM (SELECT ST_Centroid(s.geom) AS c FROM p, ST_SquareGrid(:size, p.g) s
+          WHERE ST_Intersects(s.geom, p.g)) q, p
+    WHERE ST_Within(q.c, p.g)
+    """
+)
+_GEOM_AREA = text("SELECT ST_Area(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), :srid))")
+_GEOM_ONE_POINT = text(
+    "SELECT ST_X(c) AS lon, ST_Y(c) AS lat FROM "
+    "(SELECT ST_PointOnSurface(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326)) AS c) q"
+)
+
+
+def grid_points_for_geometry(
+    conn: Connection, geojson: str, srid: int, max_points: int = MAX_POINTS
+) -> tuple[list[tuple[float, float]], float]:
+    """Like :func:`grid_points` for any GeoJSON polygon (EPSG:4326) instead of a parcel."""
+    area = conn.execute(_GEOM_AREA, {"g": geojson, "srid": srid}).scalar_one() or 0.0
+    size = max(MIN_SPACING_M, math.sqrt(area / max_points)) if area else MIN_SPACING_M
+    rows: list[Any] = []
+    for _ in range(12):
+        rows = conn.execute(_GEOM_GRID, {"g": geojson, "srid": srid, "size": size}).all()
+        if len(rows) <= max_points:
+            break
+        size *= 1.15
+    if not rows:
+        rows = conn.execute(_GEOM_ONE_POINT, {"g": geojson}).all()
+    return [(float(r.lon), float(r.lat)) for r in rows], round(size, 1)
+
+
+def class_label(layer: RasterLayer, value: str) -> str:
+    """Class label of a raw value: the layer mapping, the value itself when it is already a
+    label (e.g. a slope range such as ``15-30``), else ``value_<n>``."""
+    value = str(value)
+    if value in layer.value_labels:
+        return layer.value_labels[value]
+    if not layer.value_labels and not value.replace(".", "", 1).isdigit():
+        return value
+    return f"value_{value}"
+
+
 def summarize(layer: RasterLayer, values: list[str | None]) -> dict[str, Any]:
     """Counts per raw value and share (%) per class label among points with data."""
     counts = Counter(v for v in values if v not in (None, "", "NoData"))
     total = sum(counts.values())
     dist: Counter[str] = Counter()
     for value, n in counts.items():
-        dist[layer.value_labels.get(str(value), f"value_{value}")] += n
+        dist[class_label(layer, value)] += n
     share = {k: round(100 * n / total, 1) for k, n in dist.items()} if total else {}
     return {"counts": dict(counts), "distribution": share, "n_with_data": total}
 
