@@ -45,6 +45,29 @@ class WebPage:
     sha256: str
 
 
+def _robots_lines(text: str) -> list[str]:
+    """robots.txt lines without blank ones.
+
+    A blank line ends a record in ``RobotFileParser``, so a stray one between
+    ``User-agent`` and ``Disallow`` (e.g. a cache written with doubled line breaks)
+    would silently drop the rules and allow everything. Dropping blank lines is safe:
+    a ``User-agent`` line after rules still starts a new record.
+    """
+    return [line for line in text.splitlines() if line.strip()]
+
+
+@dataclass
+class WebFile:
+    """A fetched binary file (PDF, image...)."""
+
+    url: str
+    content: bytes
+    content_type: str
+    cache_path: Path
+    from_cache: bool
+    sha256: str
+
+
 @dataclass
 class PoliteFetcher:
     """Sequential, cached, robots-aware GET client for one or more hosts."""
@@ -113,7 +136,7 @@ class PoliteFetcher:
         if root not in self._robots:
             page = self.get(f"{root}/robots.txt", check_robots=False, allow_404=True)
             rp = RobotFileParser()
-            rp.parse(page.text.splitlines() if page.status == 200 else [])
+            rp.parse(_robots_lines(page.text) if page.status == 200 else [])
             self._robots[root] = rp
         return self._robots[root]
 
@@ -132,7 +155,7 @@ class PoliteFetcher:
         """Fetch ``url`` (from cache when possible)."""
         path = self._cache_path(url)
         if use_cache and path.exists():
-            body = path.read_text(encoding="utf-8")
+            body = path.read_bytes().decode("utf-8")  # byte-exact, no newline translation
             status = 404 if body.startswith("<!--sig-404-->") else 200
             return WebPage(url, status, body, path, True, hashlib.sha256(body.encode()).hexdigest())
         if check_robots and not self.allowed(url):
@@ -148,10 +171,38 @@ class PoliteFetcher:
             if any(m in low for m in CHALLENGE_MARKERS) and len(body) < 20000:
                 raise HarvestBlockedError(f"challenge/captcha page at {url}: stopping")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(body, encoding="utf-8")
+        path.write_bytes(body.encode("utf-8"))  # write_text turns \r\n into \r\r\n on Windows
         status = 404 if body.startswith("<!--sig-404-->") else 200
         logger.info("fetched url=%s status=%s bytes=%s", url, status, len(body))
         return WebPage(url, status, body, path, False, hashlib.sha256(body.encode()).hexdigest())
+
+    def get_bytes(self, url: str, *, use_cache: bool = True, check_robots: bool = True) -> WebFile:
+        """Fetch a binary file (cached as ``.bin`` next to the HTML cache).
+
+        Same rules as ``get``: robots.txt, rate limit, stop on 403/429 or a challenge page.
+        """
+        base = self._cache_path(url).with_suffix("")
+        path, meta = base.with_suffix(".bin"), base.with_suffix(".type")
+        if use_cache and path.exists():
+            body = path.read_bytes()
+            ctype = meta.read_text(encoding="utf-8") if meta.exists() else ""
+            return WebFile(url, body, ctype, path, True, hashlib.sha256(body).hexdigest())
+        if check_robots and not self.allowed(url):
+            raise RobotsDisallowedError(f"robots.txt disallows {url}")
+        resp = self._live_get(url)
+        if resp.status_code != 200:
+            raise HarvestError(f"HTTP {resp.status_code} for {url}")
+        ctype = resp.headers.get("content-type", "")
+        body = resp.content
+        if "html" in ctype.lower():
+            low = body[:20000].decode("utf-8", "replace").lower()
+            if any(m in low for m in CHALLENGE_MARKERS) and len(body) < 20000:
+                raise HarvestBlockedError(f"challenge/captcha page at {url}: stopping")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
+        meta.write_text(ctype, encoding="utf-8")
+        logger.info("fetched file url=%s type=%s bytes=%s", url, ctype, len(body))
+        return WebFile(url, body, ctype, path, False, hashlib.sha256(body).hexdigest())
 
     def close(self) -> None:
         """Close the HTTP client."""

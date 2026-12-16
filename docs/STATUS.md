@@ -118,3 +118,17 @@ What the owner asked: "señalar y trazar un predio desde una integración como l
 - Slope layer D-2B (POT layer 230) added as a sampled raster; its class attribute name is UNVERIFIED (matched as any `*.Clase`).
 - Verified in a Linux sandbox (PostGIS 3.4): 114 tests pass; the validation lot drawn as a polygon reproduces the manual numbers (8,088 m² restricted, 4,915 m² free) and the residual model gives 544 k COP/m² gross base / 290 k PV, as in the manual model. Viewer exercised with Playwright (KML import, hand drawing, report, printable page); no JS errors.
 - Not yet verified on the Lenovo: live queries (slope attribute, context service paths) against the municipal server, which is unreachable from the sandbox.
+
+**2026-12-14 — Rama Judicial auction source + data roadmap.**
+
+- New auction source `rama_judicial` (`adapters/co_manizales/auctions/rama_judicial.py`): Publicaciones Procesales list (Caldas, Remates) → detail → PDFs → text (`core/extract/pdf.py`, `pypdf`) → existing rule extractor + redaction. OECM rolling index handled (rows + OneDrive notice links). `PoliteFetcher.get_bytes` added for binary files.
+- CLI: `python -m core.auctions.cli ingest --market co_manizales --days 14 --source rama_judicial`; unreadable files listed in `inbox/auctions/unreadable_rj_pubproc_<date>.json`. Weekly Windows task script now runs both sources.
+- Tests: 7 new (mocked portal end-to-end, personal-data check with fictitious names, PDF text/links, bookmarklet row). **Not yet run live**: hosts unreachable from the cloud; first run on the Lenovo pending (needs `uv pip install pypdf` / `uv sync`).
+- Listings: "Copiar anuncio a SIG" bookmarklet (`/tools/bookmarklet.html` on the local viewer).
+- `docs/DATA_ROADMAP.md`: data to deepen the potential analysis and portal routes.
+
+**2026-12-14 — Rama Judicial first live run + manual OneDrive route.**
+
+- First live run on the owner's laptop. Fixes: Windows-safe inbox file names, `cryptography` for AES PDFs, robots.txt honoured with CRLF on Windows.
+- OneDrive notices (OECM) are never downloaded: manual queue with `save_as` names; new source `avisos_manual` reads `data/avisos_manual/*.pdf` (date + radicado from `MMDD-<radicado>.pdf`) and archives them to `procesados/` after storage.
+- Not-a-notice filter (`skipped_not_notice`); 19 empty records removed (audited, backed up).

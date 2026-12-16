@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Copiar anuncio a SIG (marcador)</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; line-height: 1.5; padding: 0 1rem; }
+  a.bm { display: inline-block; padding: .6rem 1rem; background: #1f6feb; color: #fff; border-radius: 6px; text-decoration: none; font-weight: 600; }
+  code { background: #f3f3f3; padding: 0 .25rem; }
+</style>
+</head>
+<body>
+<h1>Copiar anuncio a SIG</h1>
+<p>Arrastra este botón a la barra de marcadores de Chrome:</p>
+<p><a class="bm" id="bm" href="#">Copiar anuncio a SIG</a></p>
+<ol>
+  <li>Abre tú mismo un anuncio en el portal (Fincaraíz, Metrocuadrado, Properati...).</li>
+  <li>Haz clic en el marcador. Lee solo esa página, no navega a ninguna otra y no envía nada.</li>
+  <li>La fila queda copiada. Revísala, completa lo que falte (barrio, administración, inmobiliaria si es empresa) y pégala en <code>data/listings/manual.csv</code>.</li>
+  <li>Importa con <code>python -m core.listings.cli import --market co_manizales</code>.</li>
+</ol>
+<p>No guarda fotos, descripciones ni nombres o teléfonos de vendedores particulares.</p>
+<script>
+  fetch("listing_row.js").then((r) => r.text()).then((code) => {
+    const body = code.replace(/\/\*[\s\S]*?\*\//, "") + "\nSigListingRow.run(document, window);";
+    document.getElementById("bm").href = "javascript:" + encodeURIComponent("(function(){" + body + "})()");
+  });
+</script>
+</body>
+</html>
