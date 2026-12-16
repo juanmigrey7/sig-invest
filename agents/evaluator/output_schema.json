@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LotEvaluation",
+  "type": "object",
+  "required": ["dossier_id", "verdict", "confidence", "headline", "scores", "overall_score",
+               "findings", "strategies", "next_steps", "value_view", "unverified", "questions_for_owner"],
+  "properties": {
+    "dossier_id": {"type": "string"},
+    "evaluator": {"type": "string", "description": "who/what produced this, e.g. 'independent Claude session (assisted mode)'"},
+    "verdict": {"type": "string", "description": "one of rubric.yaml verdicts"},
+    "confidence": {"type": "string", "enum": ["alta", "media", "baja"]},
+    "headline": {"type": "string", "description": "Spanish, 1-2 sentences"},
+    "summary": {"type": "string", "description": "Spanish, one paragraph"},
+    "scores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "score", "why"],
+        "properties": {
+          "key": {"type": "string"},
+          "score": {"type": "number", "minimum": 0, "maximum": 10},
+          "why": {"type": "string"},
+          "evidence": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "overall_score": {"type": "number", "minimum": 0, "maximum": 10},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "text", "severity"],
+        "properties": {
+          "title": {"type": "string"},
+          "text": {"type": "string"},
+          "severity": {"type": "string", "enum": ["alta", "media", "baja", "positiva"]},
+          "evidence": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "value_view": {
+      "type": "object",
+      "description": "the evaluator's own view of land value, with the inputs it believes",
+      "properties": {
+        "text": {"type": "string"},
+        "range_cop": {"type": "array", "items": {"type": ["number", "null"]}},
+        "key_drivers": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "strategies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "text", "fit"],
+        "properties": {
+          "title": {"type": "string"},
+          "text": {"type": "string"},
+          "fit": {"type": "string", "enum": ["recomendada", "posible", "no recomendada"]}
+        }
+      }
+    },
+    "next_steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["step", "why"],
+        "properties": {
+          "step": {"type": "string"},
+          "why": {"type": "string"},
+          "cost_hint": {"type": "string"},
+          "changes_verdict_if": {"type": "string"}
+        }
+      }
+    },
+    "unverified": {"type": "array", "items": {"type": "string"}},
+    "questions_for_owner": {"type": "array", "items": {"type": "string"}}
+  }
+}
