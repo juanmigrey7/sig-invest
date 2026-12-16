@@ -27,6 +27,7 @@ class MarketInfo:
     legend_file = Path(__file__).with_name("legend.yaml")
     interpretation_file = Path(__file__).with_name("interpretation.yaml")
     zones_file = Path(__file__).with_name("zones.yaml")
+    valuation_file = Path(__file__).with_name("valuation.yaml")
 
 
 def _zoning():  # factories: providers are built lazily (no network at import time)
@@ -71,6 +72,12 @@ def _listing_locator():
     return ManizalesListingLocator()
 
 
+def _site_context():
+    from .site_context import ManizalesSiteContext
+
+    return ManizalesSiteContext()
+
+
 def register(reg: Registry) -> None:
     """Register this market's providers in ``reg``."""
     reg.register(MARKET, ProviderKind.MARKET_INFO, "meta", MarketInfo())
@@ -81,3 +88,4 @@ def register(reg: Registry) -> None:
     reg.register(MARKET, ProviderKind.GEOCODER, "auction_locator", _auction_locator)
     reg.register(MARKET, ProviderKind.LISTING_SOURCE, "manual_csv", _manual_listings)
     reg.register(MARKET, ProviderKind.GEOCODER, "listing_locator", _listing_locator)
+    reg.register(MARKET, ProviderKind.SITE_CONTEXT, "arcgis", _site_context)

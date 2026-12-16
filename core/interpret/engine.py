@@ -234,9 +234,18 @@ def _semaforo(config: dict[str, Any], facts: dict[str, Fact]) -> dict[str, Any]:
     return {"color": color, "reasons": reasons, "facts": _refs(used, facts)}
 
 
-def interpret(props: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
-    """Interpret one parcel. ``props`` are the properties returned by ``/parcels``."""
+def interpret(
+    props: dict[str, Any], config: dict[str, Any], extra_facts: dict[str, Fact] | None = None
+) -> dict[str, Any]:
+    """Interpret one parcel or area. ``props`` are the properties returned by ``/parcels``;
+    ``extra_facts`` adds facts computed elsewhere (e.g. an area analysis)."""
     facts = extract_facts(props, config)
+    for key, fact in (extra_facts or {}).items():
+        facts[key] = fact
+    for key, names in (config.get("labels_es") or {}).items():
+        if key in (extra_facts or {}) and facts[key].value in names:
+            f = facts[key]
+            facts[f"{key}_es"] = Fact(f"{key}_es", names[f.value], f.valuation, f.source)
     out: dict[str, Any] = {name: [] for name in LISTS}
     gaps = 0
     for rule in config["rules"]:

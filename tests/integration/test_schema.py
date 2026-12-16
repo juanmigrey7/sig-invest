@@ -46,8 +46,8 @@ def test_geometry_indexes_and_srid(database_url: str) -> None:
         }
     # every stored geometry is EPSG:4326; new tables only add to this set
     assert set(rows.values()) == {4326}
-    assert {"catalyst", "parcel", "property", "zoning_rule", "zone_cell"} <= set(rows)
-    assert {"parcel_geom_gist", "zoning_rule_geom_gist", "zone_cell_geom"} <= idx
+    assert {"catalyst", "parcel", "property", "site", "zoning_rule", "zone_cell"} <= set(rows)
+    assert {"parcel_geom_gist", "zoning_rule_geom_gist", "site_geom_gist", "zone_cell_geom"} <= idx
     assert {"parcel_geom3857_gist", "zoning_rule_geom3857_gist"} <= idx
 
 

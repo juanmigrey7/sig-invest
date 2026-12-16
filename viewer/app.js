@@ -2,6 +2,7 @@
 // Plain ES module; maplibregl and deck are loaded as globals by index.html.
 
 import { initZones, onZoneClick, zoneDeckLayers, zoneTooltip } from "./zones.js";
+import { addToEnglobe, analyzeParcel, initSites, isDrawing, siteDeckLayers } from "./sites.js";
 
 const CENTER = [-75.5138, 5.0689];
 const BASEMAP = "https://tiles.openfreemap.org/styles/liberty";
@@ -131,6 +132,7 @@ function deckLayers() {
       getLineWidth: (f) => (f.properties.geocode_confidence < 0.5 ? 3 : 1.5),
     }));
   }
+  out.push(...siteDeckLayers());
   if (state.selected) {
     out.push(new deck.GeoJsonLayer({
       id: "selected",
@@ -169,6 +171,7 @@ function getTooltip({ object, layer }) {
 }
 
 async function onMapClick(info) {
+  if (isDrawing()) return true; // clicks add vertices (handled in sites.js)
   if (info.object && info.layer && info.layer.id === "auctions") {
     renderAuction(info.object);
     return true;
@@ -262,11 +265,16 @@ function renderParcel(feature) {
       ${o.local_class ? ` · ${esc(o.local_class)}` : ""}<br>${amount}
     </div>`;
   }
+  html += `<div class="btnrow">
+      <button type="button" id="btn-site-parcel" class="small">🔎 Análisis completo de este predio</button>
+      <button type="button" id="btn-englobe" class="small">➕ Sumar al englobe</button></div>`;
   html += `<p class="warn">${esc(p.warning)}</p>
     <p class="muted">Fuente: <a href="${esc(p.source_ref)}" target="_blank" rel="noopener">capa
     catastral</a> · consultado ${esc((p.retrieved_at || "").slice(0, 10))}</p>`;
   document.getElementById("info-body").innerHTML = html;
   document.getElementById("info").hidden = false;
+  document.getElementById("btn-site-parcel").addEventListener("click", () => analyzeParcel(p.npn));
+  document.getElementById("btn-englobe").addEventListener("click", () => addToEnglobe(p.npn));
   const btn = document.getElementById("btn-raster");
   if (btn) {
     btn.addEventListener("click", async () => {
@@ -587,6 +595,7 @@ document.getElementById("auction-filter").addEventListener("change", (ev) => {
 
 async function init() {
   initZones({ map, refresh });
+  initSites({ map, refresh, showParcel });
   try {
     const lg = await fetch("/legend");
     if (lg.ok) {

@@ -1,0 +1,82 @@
+# Live context queries run for a drawn / imported area (core/site, "Analizar un área").
+# Each query is sent to the municipal ArcGIS server with the (simplified) area polygon.
+# Paths and layer ids are the ones used in the manual analysis of the validation lot
+# (2026-12-12/13, lotes/METODO_ANALISIS_LOTE.md). Only explicit, non-personal fields are
+# requested; most queries only count features.
+#
+#   mode      intersects | within (distance_m from the area edge)
+#   summary   count | values (distinct label/value pairs of the intersecting features)
+
+max_vertices: 150        # polygon is simplified to at most this many vertices before sending
+cache: true              # re-use cached answers (data/raw/arcgis) for identical requests
+
+queries:
+  - key: cadastral_land_value
+    title: Valor catastral del terreno (zona homogénea económica)
+    path: PLANEACION/AEPE_MASORA_m2_ZonasHomogeneasEconomicas/MapServer/0
+    mode: intersects
+    summary: values
+    label_field: codigo_zona_geoeconomica
+    value_field: valor_metro_2026
+    unit: COP/m²
+    note: >
+      Valor catastral por m² (base del impuesto predial, 2026). No es valor comercial; sirve
+      para comparar zonas y para estimar el predial.
+
+  - key: value_capture
+    title: Predios con efecto de plusvalía (2022)
+    path: PLUSVALIA_2022/Predios_con_Efecto_de_Plusvalía/MapServer/0
+    mode: intersects
+    summary: count
+    note: Si hay predios con plusvalía dentro del área, la venta o licencia puede generar ese cobro.
+
+  - key: public_works_1km
+    title: Proyectos de la Alcaldía a menos de 1 km
+    path: Hosted/PROYECTOS_ALCALDIA_DE_MANIZALES_15may2025/FeatureServer/0
+    mode: within
+    distance_m: 1000
+    summary: count
+    note: Capa publicada en mayo de 2025; puede no incluir obras posteriores.
+
+  - key: licensing_activity_1km
+    title: Actuaciones de curadurías a menos de 1 km (reporte 2023)
+    path: Hosted/REPORTE_ACTUACIONES_CURADURIAS_08ago2023/FeatureServer/0
+    mode: within
+    distance_m: 1000
+    summary: count
+    note: Indicador de actividad constructora en la zona (licencias y otros trámites).
+
+  - key: equipment_500m
+    title: Equipamientos colectivos a menos de 500 m
+    path: 20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/84
+    mode: within
+    distance_m: 500
+    summary: count
+
+  - key: equipment_proposed_500m
+    title: Equipamientos propuestos a menos de 500 m
+    path: 20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/85
+    mode: within
+    distance_m: 500
+    summary: count
+
+  - key: water_network_80m
+    title: Red de acueducto a menos de 80 m
+    path: 20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/140
+    mode: within
+    distance_m: 80
+    summary: count
+
+  - key: sewer_network_80m
+    title: Red de alcantarillado a menos de 80 m
+    path: 20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/145
+    mode: within
+    distance_m: 80
+    summary: count
+
+  - key: cable_500m
+    title: Cable aéreo (existente o propuesto) a menos de 500 m
+    path: 20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/131
+    mode: within
+    distance_m: 500
+    summary: count

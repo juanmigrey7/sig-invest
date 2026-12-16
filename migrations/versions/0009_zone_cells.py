@@ -1,11 +1,10 @@
 """Zones: hexagonal cells with indicators and pillar scores ("Explorar zonas", step 1).
 
 Revision ID: 0009
-Revises: 0007
+Revises: 0008
 Create Date: 2026-12-14
 
-Note: revision 0008 (sites) lives on another branch. Whichever of the two is merged second
-must point its ``down_revision`` at the other so that the history keeps a single head.
+Note: it follows revision 0008 (sites, merged to main on 2026-12-16).
 Statements are idempotent so the tables can be created ahead of the merge (on the owner's
 machine, without moving the shared database's alembic version) and the upgrade still passes.
 """
@@ -13,7 +12,7 @@ machine, without moving the shared database's alembic version) and the upgrade s
 from alembic import op
 
 revision = "0009"
-down_revision = "0007"
+down_revision = "0008"
 branch_labels = None
 depends_on = None
 

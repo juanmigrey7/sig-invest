@@ -98,3 +98,6 @@ Same server and rules as the catalogue above. Only the object id (and, for land 
 
 Paths come from the live queries of the validation-lot analysis (2026-12-12/13, `lotes/METODO_ANALISIS_LOTE.md`).
 
+## Area analysis: live context queries (2026-12-13)
+
+`adapters/co_manizales/site_context.yaml` lists the municipal ArcGIS layers queried for a drawn area (polygon simplified to ≤ 150 vertices, `returnCountOnly` except the land-value zone): cadastral land value (`PLANEACION/AEPE_MASORA_m2_ZonasHomogeneasEconomicas/MapServer/0`, fields `codigo_zona_geoeconomica`, `valor_metro_2026`), value capture 2022, Alcaldía projects (May 2025) and curaduría actions (Aug 2023) within 1 km, POT equipment (84/85), water/sewer networks (140/145) within 80 m, cable (131) within 500 m. Paths come from the manual analysis of 2026-12-12/13; they are reachable only from Colombia (owner's machine). Same polite client as the harvester (cache, ≥ 1 s, stop on 403/429). Slope raster D-2B (`20_WEB/2020_consulta_POT_urbano_web_v10_2/MapServer/230`) is sampled like U-4/U-5. Orthophoto 2021 tiles (`Ortofotomapas/2020_ORTOFOLIDAR_2021/MapServer/export`) are requested by the owner's browser only while the layer is switched on.

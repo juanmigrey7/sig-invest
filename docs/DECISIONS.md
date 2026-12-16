@@ -65,3 +65,9 @@
 - Replace with the official dictionary from the cadastral manager (MASORA / Unidad de Catastro,
   Secretaría de Hacienda de Manizales) when obtained. The HACIENDA GEOPREDIAL layer also has
   the use in text, but it carries owner names and IDs: not used.
+| 2026-12-13 | Google Earth integration = KML/KMZ import and export (no Google API). Drawing in the viewer uses the free municipal 2021 orthophoto as background | Google Earth has no free live API for this; KML is its native exchange format; Google Maps/Earth Engine need keys or billing | Claude (technical) |
+| 2026-12-13 | "Aprovechable" area = drawn area − union of risk/protection polygons, intersected with cadastral parcels (roads and public space excluded) | Speletia lesson: a "free" strip was the avenue itself | Claude (technical) |
+| 2026-12-13 | Area terrain sampling: ≤ 60 grid points (configurable 5–200) over the whole area, each also classified inside/outside the free part; one /identify request per point, ≥ 1 s apart | Same polite rate as the parcel sampler; free-part figures are what matter for building | Claude (technical) |
+| 2026-12-13 | Residual land value defaults copied from the manual Speletia model (`valuation.yaml`); sale price anchored to ≥ 5 nearby apartment asking prices (p25/p50/p75 − 10 %) when available, else labelled SUPUESTO | One model, reproducible; honest about assumptions | Claude (technical, owner may tune) |
+| 2026-12-13 | A lot ad within 400 m whose land area is within ±5 % of the area or one of its parcels is flagged as "possibly this same lot" and excluded from lot price statistics | Fincaraíz had two ads of ~13,322 m² in El Trébol that may be Speletia | Claude (technical) |
+| 2026-12-13 | AI suggestions for an area use assisted mode (inbox task processed by Claude Code in the owner's session), never a paid API | CLAUDE.md §4, budget USD 0 | Claude (technical) |
