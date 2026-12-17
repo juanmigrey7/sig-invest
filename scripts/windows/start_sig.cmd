@@ -6,9 +6,9 @@ setlocal
 cd /d "%~dp0..\.."
 set "URL=http://127.0.0.1:8000/"
 
-REM Already running? Just open the browser.
-powershell -NoProfile -Command "try { Invoke-WebRequest %URL%health -UseBasicParsing -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
-if %errorlevel%==0 goto open
+REM Already running? Restart it, so the shortcut always serves the latest code
+REM (an old server left open would miss new pages and endpoints).
+powershell -NoProfile -Command "$c = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue; foreach ($x in $c) { $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $x.OwningProcess); if ($p.CommandLine -match 'uvicorn') { $pp = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $p.ParentProcessId); Stop-Process -Id $p.ProcessId -Force; if ($pp -and $pp.CommandLine -match 'uvicorn') { $g = $pp.ParentProcessId; Stop-Process -Id $pp.ProcessId -Force; $gp = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $g); if ($gp -and $gp.CommandLine -match 'uvicorn') { Stop-Process -Id $g -Force } } } }"
 
 sc query postgresql-x64-16 | find "RUNNING" >nul
 if errorlevel 1 (
