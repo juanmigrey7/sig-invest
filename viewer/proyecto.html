@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evaluador de proyectos · SIG Invest</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="project.css">
+  <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/marked@15/marked.min.js"></script>
+  <script src="https://unpkg.com/dompurify@3/dist/purify.min.js"></script>
+</head>
+<body class="pj">
+  <header class="pj-top">
+    <a href="./" class="small btnlike" title="Volver al mapa">← Mapa</a>
+    <h1>Evaluador de proyectos</h1>
+    <select id="pj-select" aria-label="Proyecto"></select>
+    <button type="button" id="pj-new" class="small">＋ Nuevo proyecto</button>
+    <span id="pj-msg" class="small" role="status"></span>
+  </header>
+
+  <main class="pj-main">
+    <!-- left: variables -->
+    <section class="pj-vars" aria-label="Variables">
+      <h2>Terreno a evaluar</h2>
+      <select id="land-select" aria-label="Alcance del terreno"></select>
+      <p id="land-src" class="muted"></p>
+
+      <h2>Escenario de partida</h2>
+      <div class="btnrow" id="preset-btns"></div>
+      <div class="btnrow">
+        <select id="saved-select" aria-label="Escenarios guardados"><option value="">Escenarios guardados…</option></select>
+        <button type="button" id="saved-del" class="small" title="Borrar escenario">🗑</button>
+      </div>
+
+      <div id="var-groups"></div>
+
+      <div class="pj-save">
+        <input id="scn-name" type="text" maxlength="80" placeholder="Nombre del escenario">
+        <button type="button" id="scn-save" class="primary">Guardar escenario</button>
+      </div>
+    </section>
+
+    <!-- centre: map + results -->
+    <section class="pj-centre">
+      <div id="pj-map"></div>
+      <div class="pj-maptools">
+        <label class="small"><input type="checkbox" id="lyr-ortho"> Ortofoto 2021</label>
+        <label class="small"><input type="checkbox" id="lyr-free" checked> Área libre / restringida</label>
+        <label class="small"><input type="checkbox" id="lyr-slope" checked> Pendientes (plano)</label>
+        <label class="small"><input type="checkbox" id="lyr-contour" checked> Curvas 5 m</label>
+        <label class="small"><input type="checkbox" id="lyr-cad"> Figuras del plano</label>
+      </div>
+      <div id="results" class="pj-results"><p class="muted">Cargando…</p></div>
+    </section>
+
+    <!-- right: report, documents, data -->
+    <section class="pj-side">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="tab-report" role="tab">Informe</button>
+        <button type="button" class="tab" data-tab="tab-docs" role="tab">Documentos</button>
+        <button type="button" class="tab" data-tab="tab-data" role="tab">Datos</button>
+      </div>
+      <div id="tab-report" class="tabpane md"></div>
+      <div id="tab-docs" class="tabpane" hidden></div>
+      <div id="tab-data" class="tabpane" hidden></div>
+    </section>
+  </main>
+
+  <script type="module" src="project.js"></script>
+</body>
+</html>

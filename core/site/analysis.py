@@ -59,6 +59,15 @@ class SiteAnalyzer:
     raster_sampler: RasterSampler | None = None
     context_provider: Any = None  # core.interfaces.SiteContextProvider
 
+    def _exempt_classes(self) -> list[str]:
+        """``layer_key|class`` pairs the adapter says are not restrictions (e.g. low hazard).
+
+        Read from ``restriction_exempt_classes`` in the interpretation config:
+        ``{layer_key: [class, ...]}``. Those polygons are still listed as overlays.
+        """
+        cfg = (self.interpretation or {}).get("restriction_exempt_classes") or {}
+        return [f"{k}|{c}" for k, classes in cfg.items() for c in classes or []]
+
     # ------------------------------------------------------------------ main entry point
     def analyze(
         self,
@@ -162,6 +171,8 @@ class SiteAnalyzer:
                         ON z.market = :m AND ST_Dimension(z.geom) = 2
                        AND ST_Intersects(z.geom, s.geom)
                       WHERE z.theme = ANY(:themes)
+                        AND NOT (z.layer_key || '|' || COALESCE(z.local_class, ''))
+                            = ANY(:exempt)
                         AND (z.valid_to IS NULL OR z.valid_to >= current_date))
                 SELECT p.npn, p.local_id, p.area_m2, p.area_reported_m2,
                        (SELECT json_object_agg(i.kind, i.value) FROM sig.parcel_identifier i
@@ -176,7 +187,13 @@ class SiteAnalyzer:
                 ORDER BY overlap_m2 DESC
                 """
             ),
-            {"id": sid, "srid": self.srid, "m": self.market, "themes": list(RESTRICTION_THEMES)},
+            {
+                "id": sid,
+                "srid": self.srid,
+                "m": self.market,
+                "themes": list(RESTRICTION_THEMES),
+                "exempt": self._exempt_classes(),
+            },
         ).all()
         out = []
         for r in rows:
@@ -249,6 +266,8 @@ class SiteAnalyzer:
                         ON z.market = :m AND ST_Dimension(z.geom) = 2
                        AND ST_Intersects(z.geom, s.geom)
                       WHERE z.theme = ANY(:themes)
+                        AND NOT (z.layer_key || '|' || COALESCE(z.local_class, ''))
+                            = ANY(:exempt)
                         AND (z.valid_to IS NULL OR z.valid_to >= current_date)),
                 pc AS (SELECT ST_Union(ST_CollectionExtract(
                               ST_Intersection(s.g, ST_Transform(p.geom, :srid)), 3)) AS g
@@ -270,7 +289,13 @@ class SiteAnalyzer:
                 FROM s, u, pc, f, fp
                 """
             ),
-            {"id": sid, "srid": self.srid, "m": self.market, "themes": list(RESTRICTION_THEMES)},
+            {
+                "id": sid,
+                "srid": self.srid,
+                "m": self.market,
+                "themes": list(RESTRICTION_THEMES),
+                "exempt": self._exempt_classes(),
+            },
         ).one()
         site_m2 = row.site_m2 or 0.0
         has_parcels = row.parcels_m2 > 1.0

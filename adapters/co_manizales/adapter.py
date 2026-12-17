@@ -28,6 +28,7 @@ class MarketInfo:
     interpretation_file = Path(__file__).with_name("interpretation.yaml")
     zones_file = Path(__file__).with_name("zones.yaml")
     valuation_file = Path(__file__).with_name("valuation.yaml")
+    survey_file = Path(__file__).with_name("survey.yaml")
 
 
 def _zoning():  # factories: providers are built lazily (no network at import time)

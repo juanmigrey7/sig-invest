@@ -59,6 +59,8 @@ inbox/ data/   local only, never committed
 3. `scripts\check.py` verifica que todo esté en verde.
 4. `uvicorn core.api.app:create_app --factory` arranca el servidor; abre `http://127.0.0.1:8000/health`.
 
+**Arranque en un clic:** doble clic en `scripts\windows\start_sig.cmd` (o en el acceso directo "SIG Invest" del escritorio). Arranca el servidor en una ventana minimizada y abre el mapa en el navegador; si ya estaba encendido, solo abre el mapa. Para apagarlo, cierre la ventana "SIG Invest servidor". Registro en `data\logs\api.log`.
+
 **Explorar zonas:** abre `http://127.0.0.1:8000/?zonas=1`. El mapa pinta cada zona de unos 6 ha de rojo (poco atractiva) a verde (muy atractiva) según el perfil que elijas (desarrollar, valorización, renta, remates). Mueve los deslizadores para cambiar la importancia de cada pilar y haz clic en una zona para ver su ficha. Para recalcular con datos nuevos: `python -m core.zones.cli build --market co_manizales`.
 
 **Reglas importantes:** el archivo `.env` (contraseñas) y las carpetas `data/` e `inbox/` nunca se suben a GitHub. Los datos personales (propietarios, demandados) no se guardan.

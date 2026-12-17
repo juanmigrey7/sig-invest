@@ -1,0 +1,48 @@
+# Topographic surveys (CAD drawings) in Manizales: core/site/survey.py + survey_cli.py.
+#
+# CRS: surveys in Manizales are normally drawn on the city's local plane
+# "MAGNA-SIRGAS / Manizales urban grid" (EPSG:6256). Verified on the Speletia survey
+# (2018): grid labels E 1,176,950-1,177,400 / N 1,049,500-1,049,750 land on the cadastral lot
+# within a few metres. Older surveys may use Bogota-origin coordinates (EPSG:3116) - check the
+# grid labels when a drawing does not land where expected.
+crs: "EPSG:6256"
+
+# Layers whose name contains this text hold contour lines (case-insensitive).
+contour_layer_hint: "CURVA"
+# Dossier plans: any of these (Civil 3D exports use C-TOPO-MAJR / C-TOPO-MINR).
+contour_layer_hints: ["CURVA", "C-TOPO", "CONTOUR", "CURVAS"]
+
+# DEM resolution (m). 1 m is plenty for 1 m contours and keeps memory tiny.
+cell_m: 1.0
+
+# Slope classes (% = rise/run x 100), lower bounds. Reporting bands only.
+slope_classes: [0, 15, 30, 50, 100]
+
+# Slope above which a part of the lot is treated as NOT buildable in the quick estimate.
+# UNVERIFIED as a legal rule: 100 % (45 degrees) is a common geotechnical rule of thumb in
+# Colombian hillside towns; the binding limit comes from the AN ficha / POT geotechnical
+# norms and the soil study. Change it here when the ficha is read.
+max_buildable_slope_pct: 100
+# Slope above which building is possible but costly (retaining walls, deep foundations).
+costly_slope_pct: 50
+# Extra direct cost on steep useful land (retaining walls, deep foundations, earthworks), as a
+# share of the direct cost, applied pro rata to the useful area with slope >= costly_slope_pct.
+# UNVERIFIED rule of thumb; replace with a quantity surveyor's estimate.
+steep_cost_premium: 0.15
+
+# Dossier plans (core/dossier/cad.py): a plan's coordinate system is detected by trying these
+# in order and keeping the first one that places the drawing inside region_bbox_wgs84.
+# 6256 = Manizales urban grid; 3116 = MAGNA-SIRGAS Colombia Bogota zone (older/rural plans);
+# 9377 = MAGNA-SIRGAS origen nacional (CTM12, current national standard).
+#
+# Last candidate: CTM12 parameters with central meridian 70 W instead of 73 W. Found on the
+# Guadalajara planimetry (2024): labelled "Origen Unico Nacional" but its coordinates only land
+# on the property with lon_0 = -70 (with -73 they fall ~330 km west, in the sea). UNVERIFIED as
+# a general pattern; it is tried only after the official grids fail. The detected CRS is shown.
+crs_candidates:
+  - "EPSG:6256"
+  - "EPSG:3116"
+  - "EPSG:9377"
+  - "+proj=tmerc +lat_0=4 +lon_0=-70 +k=0.9992 +x_0=5000000 +y_0=2000000 +ellps=GRS80 +units=m +no_defs"
+# Caldas and surroundings (lon/lat min/max). A plan outside it is reported, not guessed.
+region_bbox_wgs84: [-76.2, 4.6, -74.4, 5.9]
