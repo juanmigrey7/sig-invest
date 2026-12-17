@@ -94,10 +94,22 @@ def parse_json_answer(text: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------- Claude Code CLI
 
 
+def _newest(pattern: str) -> list[Path]:
+    """Files matching ``pattern``, most recently written first (the desktop app updates
+    itself into a new versioned folder, so the newest copy is the one to use)."""
+    return [Path(p) for p in sorted(glob.glob(pattern), key=os.path.getmtime, reverse=True)]
+
+
 def find_claude_bin(configured: str = "") -> str | None:
-    """Path of the ``claude`` executable: configured, on PATH, or a usual install folder."""
+    """Path of the ``claude`` executable: configured, on PATH, or a usual install folder.
+
+    A configured path that no longer exists (e.g. an old versioned folder) is ignored with a
+    warning and the normal search runs instead.
+    """
     if configured:
-        return configured if Path(configured).is_file() or shutil.which(configured) else None
+        if Path(configured).is_file() or shutil.which(configured):
+            return configured
+        logger.warning("chat_claude_bin %r not found; searching the usual folders", configured)
     found = shutil.which("claude")
     if found:
         return found
@@ -109,20 +121,10 @@ def find_claude_bin(configured: str = "") -> str | None:
         cands = [
             home / ".local" / "bin" / "claude.exe",
             Path(appdata) / "npm" / "claude.cmd",
-            *[
-                Path(p)
-                for p in sorted(glob.glob(f"{appdata}/Claude/claude-code/*/claude.exe"))[::-1]
-            ],
-            *[Path(p) for p in sorted(glob.glob(f"{local}/AnthropicClaude/*/claude.exe"))[::-1]],
+            *_newest(f"{appdata}/Claude/claude-code/*/claude.exe"),
+            *_newest(f"{local}/AnthropicClaude/*/claude.exe"),
             # Store (MSIX) build of the desktop app: Claude-Data/<pkg>/claude-code/<ver>/<hash>/
-            *[
-                Path(p)
-                for p in sorted(
-                    glob.glob(f"{local}/Claude-Data/*/claude-code/*/*/claude.exe"),
-                    key=os.path.getmtime,
-                    reverse=True,
-                )
-            ],
+            *_newest(f"{local}/Claude-Data/*/claude-code/*/*/claude.exe"),
         ]
     return next((str(p) for p in cands if p.is_file()), None)
 
@@ -204,8 +206,9 @@ class ClaudeCodeCLI:
         if env.get("is_error"):
             if "not logged in" in str(env.get("result")).lower():
                 raise ProviderError(
-                    "Claude Code no tiene sesión iniciada en este equipo. Ejecute una vez "
-                    f'"{self.binary}" auth login e ingrese con su cuenta de Claude.'
+                    "Claude Code no tiene sesión iniciada en este equipo. Haga doble clic una "
+                    "vez en scripts\\windows\\claude_login.cmd (carpeta del proyecto) e ingrese "
+                    "con su cuenta de Claude."
                 )
             raise ProviderError(f"Claude Code devolvió un error: {str(env.get('result'))[:400]}")
         data = env.get("structured_output")
@@ -285,3 +288,38 @@ def get_provider(
     if kind == "claude_cli" or cli.available():
         return cli
     return InboxProvider(inbox)
+
+
+# ---------------------------------------------------------------------------- command line
+
+
+def main(argv: list[str] | None = None) -> int:
+    """``python -m core.chat.provider --which|--status|--login``: locate or sign in the CLI."""
+    import argparse
+
+    from core.config import get_settings
+
+    ap = argparse.ArgumentParser(description="Locate the Claude Code CLI used by the chat.")
+    grp = ap.add_mutually_exclusive_group(required=True)
+    grp.add_argument("--which", action="store_true", help="print the claude executable path")
+    grp.add_argument("--status", action="store_true", help="run 'claude auth status'")
+    grp.add_argument("--login", action="store_true", help="run 'claude auth login', then status")
+    args = ap.parse_args(argv)
+    binary = find_claude_bin(get_settings().chat_claude_bin)
+    if not binary:
+        print("Claude Code (claude.exe) not found on this computer.", file=sys.stderr)
+        return 1
+    if args.which:
+        print(binary)
+        return 0
+    env = {k: v for k, v in os.environ.items() if k not in BILLING_ENV}
+    print(f"Claude Code: {binary}", flush=True)
+    if args.login:
+        code = subprocess.call([binary, "auth", "login"], env=env)  # noqa: S603 - fixed argv
+        if code:
+            return code
+    return subprocess.call([binary, "auth", "status"], env=env)  # noqa: S603 - fixed argv
+
+
+if __name__ == "__main__":
+    sys.exit(main())

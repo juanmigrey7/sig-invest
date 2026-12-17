@@ -159,10 +159,25 @@ def test_cli_provider_strips_api_keys(tmp_path: Path, monkeypatch: pytest.Monkey
     assert os.environ["ANTHROPIC_API_KEY"] == "sk-should-not-pass"  # caller env untouched
 
 
+def test_find_claude_bin_skips_stale_configured_path(tmp_path: Path) -> None:
+    from core.chat.provider import _newest, find_claude_bin
+
+    old, new = tmp_path / "2.1.1" / "claude.exe", tmp_path / "2.1.2" / "claude.exe"
+    for p, t in ((old, 1_000), (new, 2_000)):
+        p.parent.mkdir()
+        p.write_text("")
+        os.utime(p, (t, t))
+    assert _newest(f"{tmp_path}/*/claude.exe") == [new, old]
+    # a configured path that disappeared (app update) falls back to the normal search
+    assert find_claude_bin(str(tmp_path / "gone" / "claude.exe")) != str(
+        tmp_path / "gone" / "claude.exe"
+    )
+
+
 def test_cli_provider_reports_auth_errors(tmp_path: Path) -> None:
     cli = ClaudeCodeCLI("claude")
     env = json.dumps({"is_error": True, "result": "Not logged in"})
-    with pytest.raises(ProviderError, match="auth login"):
+    with pytest.raises(ProviderError, match=r"claude_login\.cmd"):
         cli._parse(env, "", 1)
     other = json.dumps({"is_error": True, "result": "Rate limited"})
     with pytest.raises(ProviderError, match="Rate limited"):
