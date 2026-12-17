@@ -1,6 +1,8 @@
 // Project evaluator: one dossier per lot (documents, CAD plans, map areas) and a live residual
 // model whose every variable can be moved by hand. Talks to /dossiers and /sites.
 
+import { setupChat } from "./chat.js";
+
 const BASEMAP = "https://tiles.openfreemap.org/styles/liberty";
 const ORTHO_URL = "https://sig.manizales.gov.co/wadmzl/rest/services/Ortofotomapas/" +
   "2020_ORTOFOLIDAR_2021/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857" +
@@ -71,7 +73,7 @@ const GROUPS = [
 const FIELD = Object.fromEntries(GROUPS.flatMap(([, fs]) => fs.map((f) => [f[0], f])));
 
 const S = { list: [], d: null, slug: null, land: null, inputs: null, result: null,
-  sens: { row: "ic", col: "cost_m2" }, timer: null, map: null, mapReady: false };
+  sens: { row: "ic", col: "cost_m2" }, timer: null, map: null, mapReady: false, chat: null };
 
 // ------------------------------------------------------------------ api
 async function api(path, opts = {}) {
@@ -109,6 +111,7 @@ async function openDossier(slug) {
   renderDocs();
   renderData();
   await renderReport(S.d.report);
+  S.chat?.load(slug);
   await refreshMap(true);
   const first = S.d.land[0];
   if (first) chooseLand(first.key, "base");
@@ -627,7 +630,14 @@ function activateTab(id) {
 
 async function init() {
   // The basemap can be slow (external tiles): never make the data wait for it.
-  initMap().then(() => S.d && refreshMap(true));
+  S.chat = setupChat({ $, esc, fmt, mill, api, jpost, state: () => S,
+    fieldLabel: (k) => FIELD[k]?.[1] || k,
+    applyInputs: (changes) => {
+      S.inputs = { ...S.inputs, ...changes };
+      renderVars(); schedule();
+      say("Valores del chat aplicados a las variables (no se guardan hasta que guarde un escenario).");
+    } });
+  initMap().then(() => { S.chat.mapReady(S.map); if (S.d) refreshMap(true); });
   $("pj-select").addEventListener("change", (e) => openDossier(e.target.value));
   $("pj-new").addEventListener("click", async () => {
     const name = prompt("Nombre del nuevo proyecto (p. ej. Hacienda Guadalajara):");

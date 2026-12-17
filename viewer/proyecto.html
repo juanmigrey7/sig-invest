@@ -58,11 +58,13 @@
     <!-- right: report, documents, data -->
     <section class="pj-side">
       <div class="tabs" role="tablist">
-        <button type="button" class="tab active" data-tab="tab-report" role="tab">Informe</button>
+        <button type="button" class="tab active" data-tab="tab-chat" role="tab">Chat IA</button>
+        <button type="button" class="tab" data-tab="tab-report" role="tab">Informe</button>
         <button type="button" class="tab" data-tab="tab-docs" role="tab">Documentos</button>
         <button type="button" class="tab" data-tab="tab-data" role="tab">Datos</button>
       </div>
-      <div id="tab-report" class="tabpane md"></div>
+      <div id="tab-chat" class="tabpane chat"></div>
+      <div id="tab-report" class="tabpane md" hidden></div>
       <div id="tab-docs" class="tabpane" hidden></div>
       <div id="tab-data" class="tabpane" hidden></div>
     </section>
