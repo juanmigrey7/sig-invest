@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parents[2] / "data" / "dossiers"
 META = "dossier.yaml"
 DERIVED = "_derived"
+CHAT = "_chat"  # project chat conversations (core.api.chat)
 UPLOADS = "docs"
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -193,7 +194,7 @@ class DossierStore:
         out = []
         for p in sorted(folder.rglob("*")):
             rel = p.relative_to(folder).as_posix()
-            if not p.is_file() or rel == META or rel.startswith(DERIVED + "/"):
+            if not p.is_file() or rel == META or rel.startswith((DERIVED + "/", CHAT + "/")):
                 continue
             if p.name.startswith((".", "~$")):
                 continue

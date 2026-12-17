@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     telegram_chat_id: str = ""
     llm_provider: str = "rule_based"
     llm_daily_cost_cap_usd: float = Field(default=0.0, ge=0.0)
+    # Project chat: "auto" = local Claude Code (owner's subscription) if installed, else the
+    # inbox/ assisted mode; "claude_cli", "inbox" or "off" force one. Never a paid API.
+    chat_provider: str = "auto"
+    chat_claude_bin: str = ""  # path to claude / claude.exe when it is not on PATH
+    chat_model: str = ""  # e.g. "opus" or "sonnet"; empty = Claude Code's default
+    chat_timeout_s: int = Field(default=300, ge=30, le=1800)
 
     @field_validator("active_markets", mode="before")
     @classmethod
