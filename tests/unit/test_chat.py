@@ -162,8 +162,11 @@ def test_cli_provider_strips_api_keys(tmp_path: Path, monkeypatch: pytest.Monkey
 def test_cli_provider_reports_auth_errors(tmp_path: Path) -> None:
     cli = ClaudeCodeCLI("claude")
     env = json.dumps({"is_error": True, "result": "Not logged in"})
-    with pytest.raises(ProviderError, match="Not logged in"):
+    with pytest.raises(ProviderError, match="auth login"):
         cli._parse(env, "", 1)
+    other = json.dumps({"is_error": True, "result": "Rate limited"})
+    with pytest.raises(ProviderError, match="Rate limited"):
+        cli._parse(other, "", 1)
     with pytest.raises(ProviderError, match="código 2"):
         cli._parse("boom", "", 2)
 

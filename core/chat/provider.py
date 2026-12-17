@@ -114,6 +114,15 @@ def find_claude_bin(configured: str = "") -> str | None:
                 for p in sorted(glob.glob(f"{appdata}/Claude/claude-code/*/claude.exe"))[::-1]
             ],
             *[Path(p) for p in sorted(glob.glob(f"{local}/AnthropicClaude/*/claude.exe"))[::-1]],
+            # Store (MSIX) build of the desktop app: Claude-Data/<pkg>/claude-code/<ver>/<hash>/
+            *[
+                Path(p)
+                for p in sorted(
+                    glob.glob(f"{local}/Claude-Data/*/claude-code/*/*/claude.exe"),
+                    key=os.path.getmtime,
+                    reverse=True,
+                )
+            ],
         ]
     return next((str(p) for p in cands if p.is_file()), None)
 
@@ -193,6 +202,11 @@ class ClaudeCodeCLI:
             tail = (stderr or stdout or "").strip()[-400:]
             raise ProviderError(f"Claude Code falló (código {code}): {tail}") from None
         if env.get("is_error"):
+            if "not logged in" in str(env.get("result")).lower():
+                raise ProviderError(
+                    "Claude Code no tiene sesión iniciada en este equipo. Ejecute una vez "
+                    f'"{self.binary}" auth login e ingrese con su cuenta de Claude.'
+                )
             raise ProviderError(f"Claude Code devolvió un error: {str(env.get('result'))[:400]}")
         data = env.get("structured_output")
         if not isinstance(data, dict):
